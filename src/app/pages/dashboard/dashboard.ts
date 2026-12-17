@@ -1,0 +1,612 @@
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { User } from '@supabase/supabase-js';
+import { SupabaseService } from '../../core/services/supabase';
+import { Squirrel, SquirrelMood } from '../../shared/squirrel/squirrel';
+
+type Jenis = 'pemasukan' | 'pengeluaran';
+type FilterJenis = 'semua' | Jenis;
+type MenuAktif = 'ringkasan' | 'catat' | 'riwayat' | 'kategori';
+
+interface Kategori {
+  id: string;
+  nama: string;
+  jenis: Jenis;
+}
+
+interface Transaksi {
+  id: string;
+  jenis: Jenis;
+  nominal: number;
+  dompet: string;
+  catatan: string | null;
+  tanggal_transaksi: string;
+  id_kategori: string | null;
+  uang_kategori?: { nama: string } | null;
+}
+
+interface GrupHari {
+  tanggal: string;
+  label: string;
+  net: number;
+  items: Transaksi[];
+}
+
+interface BarKategori {
+  nama: string;
+  total: number;
+  persen: number;
+  warna: string;
+}
+
+interface Toast {
+  pesan: string;
+  jenis: 'ok' | 'error';
+}
+
+interface KonfirmasiHapus {
+  jenis: 'transaksi' | 'kategori';
+  id: string;
+  judul: string;
+  detail: string;
+}
+
+const WARNA_BAR = ['#FCA5A5', '#BAE6FD', '#FDE047', '#C4B5FD', '#86EFAC'];
+
+const KATEGORI_DEFAULT: { nama: string; jenis: Jenis }[] = [
+  { nama: 'Makan & Minum', jenis: 'pengeluaran' },
+  { nama: 'Transportasi', jenis: 'pengeluaran' },
+  { nama: 'Belanja', jenis: 'pengeluaran' },
+  { nama: 'Tagihan & Pulsa', jenis: 'pengeluaran' },
+  { nama: 'Hiburan', jenis: 'pengeluaran' },
+  { nama: 'Gaji', jenis: 'pemasukan' },
+  { nama: 'Bonus', jenis: 'pemasukan' },
+  { nama: 'Lainnya', jenis: 'pemasukan' },
+];
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Tanggal lokal (YYYY-MM-DD). toISOString() memakai UTC, jadi di WIB sebelum jam 07.00 hasilnya kemarin. */
+const tglLokal = (d: Date = new Date()) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+@Component({
+  selector: 'app-dashboard',
+  standalone: true,
+  imports: [FormsModule, Squirrel],
+  templateUrl: './dashboard.html',
+})
+export class Dashboard implements OnInit, OnDestroy {
+  private supabaseService = inject(SupabaseService);
+
+  readonly nominalCepat = [10000, 25000, 50000, 100000];
+  readonly dompetOpsi = ['Tunai', 'DANA', 'BCA', 'BRI', 'Mandiri', 'GoPay', 'OVO', 'ShopeePay'];
+  readonly filterOpsi: { nilai: FilterJenis; label: string }[] = [
+    { nilai: 'semua', label: 'Semua' },
+    { nilai: 'pemasukan', label: 'Pemasukan' },
+    { nilai: 'pengeluaran', label: 'Pengeluaran' },
+  ];
+  readonly kacangJatuh = [1, 2, 3, 4, 5, 6, 7];
+  readonly menuOpsi: { id: MenuAktif; label: string; ikon: string }[] = [
+    { id: 'ringkasan', label: 'Ringkasan', ikon: '🏠' },
+    { id: 'catat', label: 'Catat Transaksi', ikon: '➕' },
+    { id: 'riwayat', label: 'Riwayat', ikon: '📜' },
+    { id: 'kategori', label: 'Kategori', ikon: '🏷️' },
+  ];
+
+  // State data
+  user = signal<User | null>(null);
+  transaksiList = signal<Transaksi[]>([]);
+  kategoriList = signal<Kategori[]>([]);
+  loading = signal(true);
+  submitting = signal(false);
+
+  // State tampilan
+  menuAktif = signal<MenuAktif>('ringkasan');
+  menuSebelumnya = signal<MenuAktif>('ringkasan');
+  sidebarOpen = signal(false);
+  bulan = signal(tglLokal().slice(0, 7)); // 'YYYY-MM'
+  filterJenis = signal<FilterJenis>('semua');
+  cari = signal('');
+  konfirmasiHapus = signal<KonfirmasiHapus | null>(null);
+  deleting = signal(false);
+  editId = signal<string | null>(null);
+  toast = signal<Toast | null>(null);
+  cheer = signal(false);
+
+  // State form transaksi
+  jenis = signal<Jenis>('pengeluaran');
+  nominal: number | null = null;
+  kategoriId = '';
+  dompet = 'Tunai';
+  catatan = '';
+  tanggal = tglLokal();
+
+  // State kelola kategori
+  kelolaKategori = signal(false);
+  kategoriBaruNama = '';
+  savingKategori = signal(false);
+  editKategoriId = signal<string | null>(null);
+  editKategoriNama = '';
+
+  private toastTimer?: ReturnType<typeof setTimeout>;
+  private cheerTimer?: ReturnType<typeof setTimeout>;
+
+  // ---------- Perhitungan otomatis ----------
+  private bulanList = computed(() =>
+    this.transaksiList().filter((t) => t.tanggal_transaksi.startsWith(this.bulan()))
+  );
+
+  /** Saldo seluruh waktu */
+  saldo = computed(
+    () => this.jumlah(this.transaksiList(), 'pemasukan') - this.jumlah(this.transaksiList(), 'pengeluaran')
+  );
+  /** Ringkasan bulan yang dipilih */
+  totalPemasukan = computed(() => this.jumlah(this.bulanList(), 'pemasukan'));
+  totalPengeluaran = computed(() => this.jumlah(this.bulanList(), 'pengeluaran'));
+
+  /** Berapa persen pemasukan bulan ini yang sudah terpakai */
+  persenTerpakai = computed(() => {
+    const masuk = this.totalPemasukan();
+    const keluar = this.totalPengeluaran();
+    if (masuk <= 0) return keluar > 0 ? 100 : 0;
+    return Math.min(100, Math.round((keluar / masuk) * 100));
+  });
+
+  mood = computed<SquirrelMood>(() => {
+    if (this.cheer()) return 'cheer';
+    if (this.loading() || this.transaksiList().length === 0) return 'sleep';
+    if (this.saldo() < 0 || this.persenTerpakai() >= 100) return 'sad';
+    if (this.persenTerpakai() >= 75) return 'worry';
+    return 'happy';
+  });
+
+  pesanTupai = computed(() => {
+    const p = this.persenTerpakai();
+    switch (this.mood()) {
+      case 'cheer':
+        return 'Kres kres! Tercatat. Kacangmu aman di lumbung.';
+      case 'sleep':
+        return 'Zzz... belum ada yang dicatat. Bangunin aku dengan transaksi pertamamu!';
+      case 'sad':
+        return 'Duh, kantong bolong. Pengeluaran sudah melebihi pemasukan.';
+      case 'worry':
+        return `Hati-hati, ${p}% pemasukan bulan ini sudah kepakai.`;
+      default:
+        return `Mantap! Baru kepakai ${p}%. Lanjut kumpulin kacang ya.`;
+    }
+  });
+
+  warnaProgres = computed(() => {
+    const p = this.persenTerpakai();
+    return p >= 100 ? '#F87171' : p >= 75 ? '#FDE047' : '#4ADE80';
+  });
+
+  namaBulan = computed(() => {
+    const [y, m] = this.bulan().split('-').map(Number);
+    return new Date(y, m - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+  });
+
+  bisaMaju = computed(() => this.bulan() < tglLokal().slice(0, 7));
+
+  kategoriForm = computed(() => this.kategoriList().filter((k) => k.jenis === this.jenis()));
+
+  breakdown = computed<BarKategori[]>(() => {
+    const peta = new Map<string, number>();
+    for (const t of this.bulanList()) {
+      if (t.jenis !== 'pengeluaran') continue;
+      const nama = t.uang_kategori?.nama ?? 'Tanpa kategori';
+      peta.set(nama, (peta.get(nama) ?? 0) + Number(t.nominal));
+    }
+    const total = this.totalPengeluaran();
+    return [...peta.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([nama, jml], i) => ({
+        nama,
+        total: jml,
+        persen: total ? Math.round((jml / total) * 100) : 0,
+        warna: WARNA_BAR[i % WARNA_BAR.length],
+      }));
+  });
+
+  /** Riwayat yang sudah difilter dan dikelompokkan per hari (data sudah urut terbaru dari query) */
+  grup = computed<GrupHari[]>(() => {
+    const q = this.cari().trim().toLowerCase();
+    const f = this.filterJenis();
+    const peta = new Map<string, GrupHari>();
+
+    for (const t of this.bulanList()) {
+      if (f !== 'semua' && t.jenis !== f) continue;
+      if (
+        q &&
+        !`${t.catatan ?? ''} ${t.dompet ?? ''} ${t.uang_kategori?.nama ?? ''}`.toLowerCase().includes(q)
+      ) {
+        continue;
+      }
+
+      let g = peta.get(t.tanggal_transaksi);
+      if (!g) {
+        g = {
+          tanggal: t.tanggal_transaksi,
+          label: this.labelTanggal(t.tanggal_transaksi),
+          net: 0,
+          items: [],
+        };
+        peta.set(t.tanggal_transaksi, g);
+      }
+      g.items.push(t);
+      g.net += (t.jenis === 'pemasukan' ? 1 : -1) * Number(t.nominal);
+    }
+    return [...peta.values()];
+  });
+
+  jumlahTampil = computed(() => this.grup().reduce((s, g) => s + g.items.length, 0));
+
+  // ---------- Lifecycle ----------
+  async ngOnInit() {
+    this.user.set(await this.supabaseService.getUser());
+    await Promise.all([this.loadKategori(), this.loadTransaksi()]);
+    this.loading.set(false);
+  }
+
+  ngOnDestroy() {
+    clearTimeout(this.toastTimer);
+    clearTimeout(this.cheerTimer);
+  }
+
+  // ---------- Data ----------
+  async loadKategori() {
+    const { data, error } = await this.supabaseService.supabase
+      .from('uang_kategori')
+      .select('id, nama, jenis')
+      .order('nama');
+
+    if (error) {
+      console.error('Gagal load kategori:', error.message);
+      this.tampilToast('Gagal memuat kategori: ' + error.message, 'error');
+      return;
+    }
+
+    const currentUser = this.user();
+    const seedKey = currentUser ? `dompetku_kat_seeded_${currentUser.id}` : null;
+
+    if (data && data.length === 0 && currentUser && seedKey && !localStorage.getItem(seedKey)) {
+      const { data: seeded, error: seedError } = await this.supabaseService.supabase
+        .from('uang_kategori')
+        .insert(KATEGORI_DEFAULT.map((k) => ({ ...k, id_pengguna: currentUser.id })))
+        .select('id, nama, jenis')
+        .order('nama');
+
+      if (!seedError && seeded) {
+        localStorage.setItem(seedKey, '1');
+        this.kategoriList.set(seeded as Kategori[]);
+        return;
+      }
+    }
+
+    if (data) {
+      if (data.length > 0 && seedKey) localStorage.setItem(seedKey, '1');
+      this.kategoriList.set(data as Kategori[]);
+    }
+  }
+
+  async loadTransaksi() {
+    const { data, error } = await this.supabaseService.supabase
+      .from('uang_transaksi')
+      .select('*, uang_kategori(nama)')
+      .order('tanggal_transaksi', { ascending: false })
+      .order('dibuat_pada', { ascending: false });
+
+    if (error) {
+      console.error('Gagal load transaksi:', error.message);
+      this.tampilToast('Gagal memuat transaksi: ' + error.message, 'error');
+      return;
+    }
+    if (data) this.transaksiList.set(data as Transaksi[]);
+  }
+
+  // ---------- Navigasi Menu ----------
+  pilihMenu(m: MenuAktif) {
+    if (m !== this.menuAktif()) {
+      this.menuSebelumnya.set(this.menuAktif());
+    }
+    this.menuAktif.set(m);
+    this.sidebarOpen.set(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  kembali() {
+    const tujuan = this.menuSebelumnya();
+    const target: MenuAktif = tujuan === this.menuAktif() ? 'ringkasan' : tujuan;
+    this.menuSebelumnya.set('ringkasan');
+    this.menuAktif.set(target);
+    this.sidebarOpen.set(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // ---------- Form Transaksi (Create & Update) ----------
+  setJenis(j: Jenis) {
+    this.jenis.set(j);
+    this.kategoriId = ''; // kategori milik jenis lain tidak boleh ikut terpilih
+  }
+
+  tambahNominal(n: number) {
+    this.nominal = (this.nominal ?? 0) + n;
+  }
+
+  mulaiEdit(item: Transaksi) {
+    this.editId.set(item.id);
+    this.konfirmasiHapus.set(null);
+    this.jenis.set(item.jenis);
+    this.nominal = Number(item.nominal);
+    this.kategoriId = item.id_kategori ?? '';
+    this.dompet = item.dompet || 'Tunai';
+    this.catatan = item.catatan ?? '';
+    this.tanggal = item.tanggal_transaksi;
+    this.pilihMenu('catat');
+  }
+
+  batalEdit() {
+    this.editId.set(null);
+    this.resetForm();
+    this.pilihMenu('riwayat');
+  }
+
+  async simpanTransaksi() {
+    if (!this.nominal || this.nominal <= 0) return;
+
+    const currentUser = this.user();
+    if (!currentUser) return;
+
+    const payload = {
+      jenis: this.jenis(),
+      nominal: this.nominal,
+      id_kategori: this.kategoriId || null,
+      dompet: this.dompet || 'Tunai',
+      catatan: this.catatan.trim() || null,
+      tanggal_transaksi: this.tanggal,
+    };
+
+    const idEdit = this.editId();
+    this.submitting.set(true);
+
+    const { error } = idEdit
+      ? await this.supabaseService.supabase.from('uang_transaksi').update(payload).eq('id', idEdit)
+      : await this.supabaseService.supabase
+          .from('uang_transaksi')
+          .insert({ ...payload, id_pengguna: currentUser.id });
+
+    this.submitting.set(false);
+
+    if (error) {
+      this.tampilToast('Gagal menyimpan: ' + error.message, 'error');
+      return;
+    }
+
+    // Pindah ke bulan transaksi supaya langsung terlihat di riwayat
+    this.bulan.set(this.tanggal.slice(0, 7));
+    this.editId.set(null);
+    this.resetForm();
+    await this.loadTransaksi();
+    this.pilihMenu('riwayat');
+
+    this.tampilToast(idEdit ? 'Transaksi diperbarui!' : 'Transaksi tersimpan!', 'ok');
+    this.cheer.set(true);
+    clearTimeout(this.cheerTimer);
+    this.cheerTimer = setTimeout(() => this.cheer.set(false), 2200);
+  }
+
+  private resetForm() {
+    this.nominal = null;
+    this.catatan = '';
+    this.kategoriId = '';
+    this.dompet = 'Tunai';
+    this.tanggal = tglLokal();
+  }
+
+  // ---------- Modal Konfirmasi Hapus (Transaksi & Kategori) ----------
+  mintaHapus(item: Transaksi) {
+    const tanda = item.jenis === 'pemasukan' ? '+' : '-';
+    this.konfirmasiHapus.set({
+      jenis: 'transaksi',
+      id: item.id,
+      judul: 'Hapus transaksi ini?',
+      detail: `${item.catatan || 'Tanpa catatan'} (${tanda} ${this.formatRupiah(item.nominal)})`,
+    });
+  }
+
+  mintaHapusKategori(kat: Kategori) {
+    this.konfirmasiHapus.set({
+      jenis: 'kategori',
+      id: kat.id,
+      judul: `Hapus kategori "${kat.nama}"?`,
+      detail: 'Transaksi yang memakai kategori ini tidak ikut terhapus (jadi Tanpa kategori).',
+    });
+  }
+
+  batalHapus() {
+    if (this.deleting()) return;
+    this.konfirmasiHapus.set(null);
+  }
+
+  async konfirmasiHapusYa() {
+    const target = this.konfirmasiHapus();
+    if (!target || this.deleting()) return;
+
+    this.deleting.set(true);
+    if (target.jenis === 'transaksi') {
+      await this.hapusTransaksi(target.id);
+    } else {
+      await this.hapusKategori(target.id);
+    }
+    this.deleting.set(false);
+    this.konfirmasiHapus.set(null);
+  }
+
+  async hapusTransaksi(id: string) {
+    const { error } = await this.supabaseService.supabase.from('uang_transaksi').delete().eq('id', id);
+
+    if (error) {
+      this.tampilToast('Gagal menghapus: ' + error.message, 'error');
+      return;
+    }
+    if (this.editId() === id) this.batalEdit();
+    this.tampilToast('Transaksi dihapus.', 'ok');
+    await this.loadTransaksi();
+  }
+
+  // ---------- Kelola Kategori (Create, Update, Delete) ----------
+  async tambahKategori() {
+    const nama = this.kategoriBaruNama.trim();
+    const currentUser = this.user();
+    if (!nama || !currentUser) return;
+
+    this.savingKategori.set(true);
+    const { data, error } = await this.supabaseService.supabase
+      .from('uang_kategori')
+      .insert({
+        id_pengguna: currentUser.id,
+        nama,
+        jenis: this.jenis(),
+      })
+      .select('id, nama, jenis')
+      .single();
+    this.savingKategori.set(false);
+
+    if (error) {
+      this.tampilToast('Gagal menambah kategori: ' + error.message, 'error');
+      return;
+    }
+
+    this.kategoriBaruNama = '';
+    await this.loadKategori();
+    if (data) this.kategoriId = data.id;
+    this.tampilToast(`Kategori "${nama}" ditambahkan.`, 'ok');
+  }
+
+  mulaiEditKategori(kat: Kategori) {
+    this.editKategoriId.set(kat.id);
+    this.editKategoriNama = kat.nama;
+  }
+
+  batalEditKategori() {
+    this.editKategoriId.set(null);
+    this.editKategoriNama = '';
+  }
+
+  async simpanEditKategori(id: string) {
+    const nama = this.editKategoriNama.trim();
+    if (!nama) return;
+
+    this.savingKategori.set(true);
+    const { error } = await this.supabaseService.supabase
+      .from('uang_kategori')
+      .update({ nama })
+      .eq('id', id);
+    this.savingKategori.set(false);
+
+    if (error) {
+      this.tampilToast('Gagal mengubah kategori: ' + error.message, 'error');
+      return;
+    }
+
+    this.batalEditKategori();
+    await Promise.all([this.loadKategori(), this.loadTransaksi()]);
+    this.tampilToast('Kategori diperbarui.', 'ok');
+  }
+
+  async hapusKategori(id: string) {
+    this.savingKategori.set(true);
+    const { error } = await this.supabaseService.supabase.from('uang_kategori').delete().eq('id', id);
+    this.savingKategori.set(false);
+
+    if (error) {
+      this.tampilToast('Gagal menghapus kategori: ' + error.message, 'error');
+      return;
+    }
+
+    if (this.kategoriId === id) this.kategoriId = '';
+    await Promise.all([this.loadKategori(), this.loadTransaksi()]);
+    this.tampilToast('Kategori dihapus.', 'ok');
+  }
+
+  // ---------- Navigasi bulan ----------
+  geserBulan(delta: number) {
+    if (delta > 0 && !this.bisaMaju()) return;
+    const [y, m] = this.bulan().split('-').map(Number);
+    const d = new Date(y, m - 1 + delta, 1);
+    this.bulan.set(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
+    this.konfirmasiHapus.set(null);
+  }
+
+  // ---------- Ekspor ----------
+  exportCsv() {
+    const data = this.bulanList();
+    if (data.length === 0) {
+      this.tampilToast('Belum ada transaksi di bulan ini.', 'error');
+      return;
+    }
+
+    const baris: string[][] = [['Tanggal', 'Jenis', 'Kategori', 'Dompet', 'Catatan', 'Nominal']];
+    for (const t of data) {
+      baris.push([
+        t.tanggal_transaksi,
+        t.jenis,
+        t.uang_kategori?.nama ?? '',
+        t.dompet ?? '',
+        t.catatan ?? '',
+        String(t.nominal),
+      ]);
+    }
+    const csv =
+      '\uFEFF' + baris.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(',')).join('\r\n');
+
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dompetku-${this.bulan()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    this.tampilToast('CSV bulan ini sudah diunduh.', 'ok');
+  }
+
+  async logout() {
+    await this.supabaseService.supabase.auth.signOut();
+  }
+
+  // ---------- Helper ----------
+  formatRupiah(angka: number): string {
+    return new Intl.NumberFormat('id-ID', {
+      style: 'currency',
+      currency: 'IDR',
+      minimumFractionDigits: 0,
+    }).format(angka);
+  }
+
+  abs(n: number): number {
+    return Math.abs(n);
+  }
+
+  private jumlah(list: Transaksi[], jenis: Jenis): number {
+    return list.filter((t) => t.jenis === jenis).reduce((sum, t) => sum + Number(t.nominal), 0);
+  }
+
+  private labelTanggal(tgl: string): string {
+    if (tgl === tglLokal()) return 'Hari ini';
+    if (tgl === tglLokal(new Date(Date.now() - 864e5))) return 'Kemarin';
+    const [y, m, d] = tgl.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('id-ID', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  }
+
+  private tampilToast(pesan: string, jenis: 'ok' | 'error') {
+    this.toast.set({ pesan, jenis });
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => this.toast.set(null), 3000);
+  }
+}

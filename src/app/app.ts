@@ -1,12 +1,32 @@
-import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { User } from '@supabase/supabase-js';
+import { SupabaseService } from './core/services/supabase';
+import { Login } from './pages/login/login';
+import { Dashboard } from './pages/dashboard/dashboard';
 
 @Component({
-  imports: [RouterOutlet],
   selector: 'app-root',
-  styleUrl: './app.css',
+  standalone: true,
+  imports: [Login, Dashboard],
   templateUrl: './app.html',
 })
-export class App {
-  protected readonly title = signal('dompetku');
+export class App implements OnInit {
+  private supabaseService = inject(SupabaseService);
+  user = signal<User | null>(null);
+  loading = signal(true);
+
+  async ngOnInit() {
+    try {
+      const currentUser = await this.supabaseService.getUser();
+      this.user.set(currentUser);
+    } catch (error) {
+      console.error('Gagal cek user:', error);
+    } finally {
+      this.loading.set(false);
+    }
+
+    this.supabaseService.supabase.auth.onAuthStateChange((_event, session) => {
+      this.user.set(session?.user ?? null);
+    });
+  }
 }

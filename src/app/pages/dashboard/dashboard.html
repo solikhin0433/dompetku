@@ -1,0 +1,717 @@
+<div class="neo-grid min-h-screen bg-[#FFFDF5] lg:flex">
+  <!-- Backdrop sidebar mobile -->
+  @if (sidebarOpen()) {
+    <div
+      (click)="sidebarOpen.set(false)"
+      class="fixed inset-0 z-30 bg-black/40 lg:hidden"
+      aria-hidden="true"
+    ></div>
+  }
+
+  <!-- Sidebar Navigasi -->
+  <aside
+    class="fixed inset-y-0 left-0 z-40 w-64 bg-[#FEF08A] border-r-[3px] border-black flex flex-col justify-between p-4 transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 shrink-0"
+    [class]="sidebarOpen() ? 'translate-x-0' : '-translate-x-full'"
+    aria-label="Menu navigasi"
+  >
+    <div class="space-y-6">
+      <div class="flex items-center justify-between gap-2">
+        <div class="bg-white border-[3px] border-black rounded-xl px-3 py-1.5 shadow-[3px_3px_0px_0px_#000] -rotate-2">
+          <span class="text-xl font-black">💰 Dompetku</span>
+        </div>
+        <button
+          type="button"
+          (click)="sidebarOpen.set(false)"
+          aria-label="Tutup menu"
+          class="lg:hidden border-2 border-black rounded-lg bg-white px-2.5 py-1 text-sm font-black cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+
+      @if (user(); as u) {
+        <div class="border-2 border-black rounded-xl bg-white/80 px-3 py-2 text-xs font-bold text-black truncate">
+          Halo, {{ u.user_metadata?.['full_name'] || u.email }}!
+        </div>
+      }
+
+      <nav class="space-y-2.5">
+        @for (m of menuOpsi; track m.id) {
+          <button
+            type="button"
+            (click)="pilihMenu(m.id)"
+            [attr.aria-current]="menuAktif() === m.id ? 'page' : null"
+            [class]="menuAktif() === m.id
+              ? 'neo-btn w-full bg-[#BAE6FD] text-black px-3.5 py-2.5 text-left font-black text-sm flex items-center gap-2.5 cursor-pointer'
+              : 'w-full border-2 border-black rounded-xl bg-white hover:bg-[#FFFDF5] text-black px-3.5 py-2.5 text-left font-bold text-sm flex items-center gap-2.5 cursor-pointer'"
+          >
+            <span aria-hidden="true">{{ m.ikon }}</span>
+            <span>{{ m.label }}</span>
+          </button>
+        }
+      </nav>
+    </div>
+
+    <button
+      type="button"
+      (click)="logout()"
+      class="neo-btn w-full bg-[#FCA5A5] hover:bg-[#F87171] text-black text-sm font-black px-4 py-2.5 cursor-pointer"
+    >
+      Logout
+    </button>
+  </aside>
+
+  <!-- Konten Utama -->
+  <div class="flex-1 min-w-0 flex flex-col">
+    <!-- Topbar Mobile -->
+    <header class="lg:hidden sticky top-0 z-20 bg-[#FEF08A] border-b-[3px] border-black px-4 py-3 flex items-center justify-between gap-3">
+      <button
+        type="button"
+        (click)="sidebarOpen.set(true)"
+        aria-label="Buka menu"
+        class="neo-btn bg-white px-3 py-1.5 font-black text-base cursor-pointer"
+      >
+        ☰
+      </button>
+
+      <span class="font-black text-base truncate">
+        @switch (menuAktif()) {
+          @case ('ringkasan') { 🏠 Ringkasan }
+          @case ('catat') { {{ editId() ? '✏️ Edit Transaksi' : '➕ Catat Transaksi' }} }
+          @case ('riwayat') { 📜 Riwayat }
+          @case ('kategori') { 🏷️ Kategori }
+        }
+      </span>
+
+      @if (menuAktif() !== 'catat') {
+        <button
+          type="button"
+          (click)="pilihMenu('catat')"
+          class="neo-btn bg-[#86EFAC] px-3 py-1.5 text-xs font-black cursor-pointer shrink-0"
+        >
+          + Catat
+        </button>
+      } @else {
+        <span class="w-14"></span>
+      }
+    </header>
+
+    <main class="max-w-4xl w-full mx-auto p-4 md:p-8 space-y-6">
+      @if (menuAktif() !== 'ringkasan') {
+        <div>
+          <button
+            type="button"
+            (click)="kembali()"
+            class="neo-btn bg-white hover:bg-[#FEF9C3] px-3.5 py-1.5 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <span aria-hidden="true">←</span>
+            <span>Kembali</span>
+          </button>
+        </div>
+      }
+
+      <!-- ==================== MENU 1: RINGKASAN ==================== -->
+      @if (menuAktif() === 'ringkasan') {
+        <!-- Tupai penjaga dompet -->
+        <section class="neo-card bg-white p-4 md:p-5 grid grid-cols-1 md:grid-cols-[170px_1fr] gap-4 items-center pop-in">
+          <div class="mx-auto w-36 md:w-full">
+            <app-squirrel [mood]="mood()" />
+          </div>
+
+          <div class="space-y-4">
+            <div class="relative border-[3px] border-black rounded-xl bg-[#FEF08A] p-3.5 font-black text-sm md:text-base" role="status" aria-live="polite">
+              <span class="hidden md:block absolute -left-2.5 top-6 w-4 h-4 bg-[#FEF08A] border-l-[3px] border-b-[3px] border-black rotate-45"></span>
+              {{ pesanTupai() }}
+            </div>
+
+            <div>
+              <div class="flex items-end justify-between text-xs font-black mb-1.5">
+                <span>Jatah jajan bulan ini</span>
+                <span>{{ persenTerpakai() }}% terpakai</span>
+              </div>
+              <div class="h-6 border-[3px] border-black rounded-full bg-[#FFFDF5] overflow-hidden">
+                <div
+                  class="bar-fill h-full"
+                  [style.width.%]="persenTerpakai()"
+                  [style.background-color]="warnaProgres()"
+                ></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pemilih bulan -->
+        <div class="flex items-center justify-between gap-3 pop-in">
+          <button
+            type="button"
+            (click)="geserBulan(-1)"
+            aria-label="Bulan sebelumnya"
+            class="neo-btn bg-white px-4 py-2 font-black cursor-pointer"
+          >
+            ‹
+          </button>
+          <h2 class="text-lg md:text-xl font-black text-center">{{ namaBulan() }}</h2>
+          <button
+            type="button"
+            (click)="geserBulan(1)"
+            [disabled]="!bisaMaju()"
+            aria-label="Bulan berikutnya"
+            class="neo-btn bg-white px-4 py-2 font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            ›
+          </button>
+        </div>
+
+        <!-- 3 Kartu Ringkasan -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="neo-card bg-[#BAE6FD] p-5 pop-in">
+            <p class="text-xs font-black uppercase tracking-wider text-neutral-800">Total Saldo</p>
+            <p class="text-2xl md:text-3xl font-black text-black mt-1 break-words">{{ formatRupiah(saldo()) }}</p>
+            <p class="text-xs font-bold text-neutral-700 mt-1">Semua waktu</p>
+          </div>
+
+          <div class="neo-card bg-[#BBF7D0] p-5 pop-in">
+            <p class="text-xs font-black uppercase tracking-wider text-neutral-800">Total Pemasukan</p>
+            <p class="text-2xl md:text-3xl font-black text-black mt-1 break-words">+ {{ formatRupiah(totalPemasukan()) }}</p>
+            <p class="text-xs font-bold text-neutral-700 mt-1">{{ namaBulan() }}</p>
+          </div>
+
+          <div class="neo-card bg-[#FECACA] p-5 pop-in">
+            <p class="text-xs font-black uppercase tracking-wider text-neutral-800">Total Pengeluaran</p>
+            <p class="text-2xl md:text-3xl font-black text-black mt-1 break-words">- {{ formatRupiah(totalPengeluaran()) }}</p>
+            <p class="text-xs font-bold text-neutral-700 mt-1">{{ namaBulan() }}</p>
+          </div>
+        </section>
+
+        <!-- Aksi cepat mobile & desktop -->
+        <div class="grid grid-cols-2 gap-3 pop-in">
+          <button
+            type="button"
+            (click)="pilihMenu('catat')"
+            class="neo-btn bg-[#FEF08A] hover:bg-[#FDE047] py-3 px-4 font-black text-sm cursor-pointer"
+          >
+            + Catat Transaksi
+          </button>
+          <button
+            type="button"
+            (click)="pilihMenu('riwayat')"
+            class="neo-btn bg-white hover:bg-[#BAE6FD] py-3 px-4 font-black text-sm cursor-pointer"
+          >
+            📜 Lihat Riwayat
+          </button>
+        </div>
+
+        <!-- Ke mana uangmu pergi -->
+        <section class="neo-card bg-[#E9D5FF] p-5 pop-in">
+          <h2 class="text-lg font-black mb-1">Ke mana uangmu pergi?</h2>
+          <p class="text-xs font-bold text-neutral-700 mb-4">Pengeluaran per kategori, {{ namaBulan() }}</p>
+
+          @if (breakdown().length === 0) {
+            <p class="text-sm font-bold">Belum ada pengeluaran bulan ini. Tupai senang.</p>
+          } @else {
+            <div class="space-y-3">
+              @for (b of breakdown(); track b.nama) {
+                <div>
+                  <div class="flex justify-between gap-2 text-xs font-black mb-1">
+                    <span class="truncate">{{ b.nama }}</span>
+                    <span class="shrink-0">{{ formatRupiah(b.total) }} · {{ b.persen }}%</span>
+                  </div>
+                  <div class="h-4 border-2 border-black rounded-full bg-white overflow-hidden">
+                    <div class="bar-fill h-full" [style.width.%]="b.persen" [style.background-color]="b.warna"></div>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </section>
+      }
+
+      <!-- ==================== MENU 2: CATAT TRANSAKSI ==================== -->
+      @if (menuAktif() === 'catat') {
+        <section class="neo-card bg-white p-5 max-w-xl mx-auto pop-in">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <h2 class="text-lg font-black">{{ editId() ? 'Edit Transaksi' : 'Catat Transaksi Baru' }}</h2>
+            @if (editId()) {
+              <span class="text-[10px] font-black uppercase px-2 py-0.5 rounded border-2 border-black bg-[#BAE6FD]">Mode edit</span>
+            }
+          </div>
+
+          <form (ngSubmit)="simpanTransaksi()" class="space-y-4">
+            <!-- Pilihan Jenis -->
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                (click)="setJenis('pemasukan')"
+                [attr.aria-pressed]="jenis() === 'pemasukan'"
+                [class]="jenis() === 'pemasukan'
+                  ? 'neo-btn bg-[#86EFAC] text-black py-2 font-black text-sm cursor-pointer'
+                  : 'border-2 border-black rounded-lg bg-white py-2 font-bold text-sm cursor-pointer hover:bg-[#F0FDF4]'"
+              >
+                Pemasukan
+              </button>
+              <button
+                type="button"
+                (click)="setJenis('pengeluaran')"
+                [attr.aria-pressed]="jenis() === 'pengeluaran'"
+                [class]="jenis() === 'pengeluaran'
+                  ? 'neo-btn bg-[#FCA5A5] text-black py-2 font-black text-sm cursor-pointer'
+                  : 'border-2 border-black rounded-lg bg-white py-2 font-bold text-sm cursor-pointer hover:bg-[#FEF2F2]'"
+              >
+                Pengeluaran
+              </button>
+            </div>
+
+            <!-- Nominal -->
+            <div>
+              <label for="nominal" class="block text-xs font-black mb-1">Nominal (Rp)</label>
+              <input
+                id="nominal"
+                type="number"
+                inputmode="numeric"
+                [(ngModel)]="nominal"
+                name="nominal"
+                placeholder="Contoh: 25000"
+                required
+                min="1"
+                class="w-full border-2 border-black rounded-lg px-3 py-2 font-bold focus:outline-none focus:bg-[#FEF9C3]"
+              />
+              @if (nominal) {
+                <p class="text-xs font-black mt-1.5">= {{ formatRupiah(nominal) }}</p>
+              }
+              <div class="flex flex-wrap gap-1.5 mt-2">
+                @for (n of nominalCepat; track n) {
+                  <button
+                    type="button"
+                    (click)="tambahNominal(n)"
+                    class="border-2 border-black rounded-md bg-[#FEF9C3] hover:bg-[#FDE047] px-2 py-0.5 text-xs font-black cursor-pointer"
+                  >
+                    +{{ n / 1000 }}rb
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Kategori (menyesuaikan jenis) -->
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="kategori" class="block text-xs font-black">Kategori</label>
+                <button
+                  type="button"
+                  (click)="pilihMenu('kategori')"
+                  class="text-[11px] font-black underline cursor-pointer"
+                >
+                  Kelola kategori
+                </button>
+              </div>
+              <select
+                id="kategori"
+                [(ngModel)]="kategoriId"
+                name="kategoriId"
+                class="w-full border-2 border-black rounded-lg px-3 py-2 font-bold bg-white focus:outline-none"
+              >
+                <option value="">-- Tanpa Kategori --</option>
+                @for (kat of kategoriForm(); track kat.id) {
+                  <option [value]="kat.id">{{ kat.nama }}</option>
+                }
+              </select>
+            </div>
+
+            <!-- Dompet -->
+            <div>
+              <label for="dompet" class="block text-xs font-black mb-1">Dompet</label>
+              <select
+                id="dompet"
+                [(ngModel)]="dompet"
+                name="dompet"
+                class="w-full border-2 border-black rounded-lg px-3 py-2 font-bold bg-white focus:outline-none"
+              >
+                @for (d of dompetOpsi; track d) {
+                  <option [value]="d">{{ d }}</option>
+                }
+                @if (dompet && !dompetOpsi.includes(dompet)) {
+                  <option [value]="dompet">{{ dompet }}</option>
+                }
+              </select>
+            </div>
+
+            <!-- Tanggal -->
+            <div>
+              <label for="tanggal" class="block text-xs font-black mb-1">Tanggal</label>
+              <input
+                id="tanggal"
+                type="date"
+                [(ngModel)]="tanggal"
+                name="tanggal"
+                required
+                class="w-full border-2 border-black rounded-lg px-3 py-2 font-bold focus:outline-none"
+              />
+            </div>
+
+            <!-- Catatan -->
+            <div>
+              <label for="catatan" class="block text-xs font-black mb-1">Catatan</label>
+              <input
+                id="catatan"
+                type="text"
+                [(ngModel)]="catatan"
+                name="catatan"
+                placeholder="Contoh: Kopi susu, Gaji, dll"
+                class="w-full border-2 border-black rounded-lg px-3 py-2 font-bold focus:outline-none focus:bg-[#FEF9C3]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              [disabled]="submitting() || !nominal"
+              class="neo-btn w-full bg-[#FEF08A] hover:bg-[#FDE047] text-black font-black py-2.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {{ submitting() ? 'Menyimpan...' : editId() ? 'Simpan Perubahan' : '+ Simpan Transaksi' }}
+            </button>
+            @if (editId()) {
+              <button
+                type="button"
+                (click)="batalEdit()"
+                class="w-full border-2 border-black rounded-xl bg-white hover:bg-[#F3F4F6] font-black py-2 cursor-pointer"
+              >
+                Batal Edit
+              </button>
+            }
+          </form>
+        </section>
+      }
+
+      <!-- ==================== MENU 3: RIWAYAT ==================== -->
+      @if (menuAktif() === 'riwayat') {
+        <!-- Pemilih bulan -->
+        <div class="flex items-center justify-between gap-3 pop-in">
+          <button
+            type="button"
+            (click)="geserBulan(-1)"
+            aria-label="Bulan sebelumnya"
+            class="neo-btn bg-white px-4 py-2 font-black cursor-pointer"
+          >
+            ‹
+          </button>
+          <h2 class="text-lg md:text-xl font-black text-center">{{ namaBulan() }}</h2>
+          <button
+            type="button"
+            (click)="geserBulan(1)"
+            [disabled]="!bisaMaju()"
+            aria-label="Bulan berikutnya"
+            class="neo-btn bg-white px-4 py-2 font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            ›
+          </button>
+        </div>
+
+        <section class="neo-card bg-white p-5 pop-in">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h2 class="text-lg font-black">Riwayat Transaksi</h2>
+            <button
+              type="button"
+              (click)="exportCsv()"
+              class="neo-btn bg-[#BAE6FD] hover:bg-[#7DD3FC] text-black text-xs font-black px-3 py-1.5 cursor-pointer"
+            >
+              Unduh CSV
+            </button>
+          </div>
+
+          <!-- Filter & cari -->
+          <div class="flex flex-col sm:flex-row gap-3 mb-4">
+            <div class="flex gap-1.5" role="group" aria-label="Filter tipe transaksi">
+              @for (f of filterOpsi; track f.nilai) {
+                <button
+                  type="button"
+                  (click)="filterJenis.set(f.nilai)"
+                  [attr.aria-pressed]="filterJenis() === f.nilai"
+                  [class]="filterJenis() === f.nilai
+                    ? 'border-2 border-black rounded-lg bg-[#FDE047] shadow-[2px_2px_0px_0px_#000] px-3 py-1.5 text-xs font-black cursor-pointer'
+                    : 'border-2 border-black rounded-lg bg-white px-3 py-1.5 text-xs font-bold cursor-pointer hover:bg-[#FEF9C3]'"
+                >
+                  {{ f.label }}
+                </button>
+              }
+            </div>
+            <input
+              type="search"
+              [ngModel]="cari()"
+              (ngModelChange)="cari.set($event)"
+              placeholder="Cari catatan, dompet, atau kategori..."
+              aria-label="Cari transaksi"
+              class="flex-1 min-w-0 border-2 border-black rounded-lg px-3 py-1.5 text-sm font-bold focus:outline-none focus:bg-[#FEF9C3]"
+            />
+          </div>
+
+          @if (loading()) {
+            <p class="font-bold text-neutral-600">Tupai lagi ngumpulin data transaksimu...</p>
+          } @else if (transaksiList().length === 0) {
+            <div class="border-2 border-dashed border-black rounded-xl p-8 text-center bg-[#FFFDF5]">
+              <p class="font-black text-base">Belum ada transaksi nih!</p>
+              <p class="text-sm font-medium text-neutral-600 mt-1">
+                Mulai catat pemasukan atau pengeluaran pertamamu lewat menu Catat Transaksi.
+              </p>
+            </div>
+          } @else if (jumlahTampil() === 0) {
+            <div class="border-2 border-dashed border-black rounded-xl p-8 text-center bg-[#FFFDF5]">
+              <p class="font-black text-base">Tidak ada transaksi yang cocok.</p>
+              <p class="text-sm font-medium text-neutral-600 mt-1">
+                Coba ganti bulan, ubah filter, atau hapus kata pencarian.
+              </p>
+            </div>
+          } @else {
+            <div class="space-y-5">
+              @for (g of grup(); track g.tanggal) {
+                <div class="space-y-2.5">
+                  <div class="flex items-center justify-between gap-3 text-xs font-black">
+                    <span class="bg-black text-white px-2.5 py-1 rounded-md">{{ g.label }}</span>
+                    <span [class]="g.net >= 0 ? 'text-green-700' : 'text-red-600'">
+                      {{ g.net >= 0 ? '+' : '-' }} {{ formatRupiah(abs(g.net)) }}
+                    </span>
+                  </div>
+
+                  @for (item of g.items; track item.id) {
+                    <div
+                      class="slide-in border-2 border-black rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-[3px_3px_0px_0px_#000]"
+                      [class]="editId() === item.id ? 'bg-[#E0F2FE]' : 'bg-[#FFFDF5]'"
+                    >
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span
+                            [class]="item.jenis === 'pemasukan'
+                              ? 'text-[10px] font-black uppercase px-2 py-0.5 rounded border border-black bg-[#BBF7D0]'
+                              : 'text-[10px] font-black uppercase px-2 py-0.5 rounded border border-black bg-[#FECACA]'"
+                          >
+                            {{ item.jenis }}
+                          </span>
+                          @if (item.dompet) {
+                            <span class="text-[10px] font-black px-2 py-0.5 rounded border border-black bg-[#FEF08A]">
+                              {{ item.dompet }}
+                            </span>
+                          }
+                          @if (item.uang_kategori?.nama) {
+                            <span class="text-[10px] font-black px-2 py-0.5 rounded border border-black bg-[#E9D5FF]">
+                              {{ item.uang_kategori?.nama }}
+                            </span>
+                          }
+                        </div>
+                        <p class="font-black text-black truncate mt-1">
+                          {{ item.catatan || 'Tanpa catatan' }}
+                        </p>
+                      </div>
+
+                      <div class="flex items-center gap-3 shrink-0">
+                        <span
+                          [class]="item.jenis === 'pemasukan'
+                            ? 'font-black text-sm md:text-base text-green-700'
+                            : 'font-black text-sm md:text-base text-red-600'"
+                        >
+                          {{ item.jenis === 'pemasukan' ? '+' : '-' }} {{ formatRupiah(item.nominal) }}
+                        </span>
+
+                        <button
+                          type="button"
+                          (click)="mulaiEdit(item)"
+                          title="Edit"
+                          class="border-2 border-black rounded-lg px-2 py-1 text-xs font-black bg-[#BAE6FD] hover:bg-[#7DD3FC] cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          (click)="mintaHapus(item)"
+                          title="Hapus"
+                          class="border-2 border-black rounded-lg px-2 py-1 text-xs font-black bg-[#FCA5A5] hover:bg-[#F87171] cursor-pointer"
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </section>
+      }
+
+      <!-- ==================== MENU 4: KATEGORI ==================== -->
+      @if (menuAktif() === 'kategori') {
+        <section class="neo-card bg-white p-5 max-w-xl mx-auto space-y-4 pop-in">
+          <div>
+            <h2 class="text-lg font-black">Kelola Kategori</h2>
+            <p class="text-xs font-bold text-neutral-600">
+              Menghapus kategori tidak menghapus transaksinya (jadi "Tanpa kategori").
+            </p>
+          </div>
+
+          <!-- Pilih Jenis Kategori -->
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              (click)="setJenis('pemasukan')"
+              [attr.aria-pressed]="jenis() === 'pemasukan'"
+              [class]="jenis() === 'pemasukan'
+                ? 'neo-btn bg-[#86EFAC] text-black py-2 font-black text-sm cursor-pointer'
+                : 'border-2 border-black rounded-lg bg-white py-2 font-bold text-sm cursor-pointer hover:bg-[#F0FDF4]'"
+            >
+              Pemasukan
+            </button>
+            <button
+              type="button"
+              (click)="setJenis('pengeluaran')"
+              [attr.aria-pressed]="jenis() === 'pengeluaran'"
+              [class]="jenis() === 'pengeluaran'
+                ? 'neo-btn bg-[#FCA5A5] text-black py-2 font-black text-sm cursor-pointer'
+                : 'border-2 border-black rounded-lg bg-white py-2 font-bold text-sm cursor-pointer hover:bg-[#FEF2F2]'"
+            >
+              Pengeluaran
+            </button>
+          </div>
+
+          <!-- Tambah kategori baru -->
+          <div class="flex gap-2">
+            <input
+              type="text"
+              [(ngModel)]="kategoriBaruNama"
+              (keydown.enter)="$event.preventDefault(); tambahKategori()"
+              placeholder="Nama kategori baru"
+              aria-label="Nama kategori baru"
+              class="flex-1 min-w-0 border-2 border-black rounded-lg px-3 py-2 text-sm font-bold focus:outline-none focus:bg-[#FEF9C3]"
+            />
+            <button
+              type="button"
+              (click)="tambahKategori()"
+              [disabled]="savingKategori() || !kategoriBaruNama.trim()"
+              class="neo-btn px-4 py-2 text-xs font-black bg-[#86EFAC] hover:bg-[#4ADE80] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              + Tambah
+            </button>
+          </div>
+
+          <!-- Daftar kategori -->
+          @if (kategoriForm().length === 0) {
+            <div class="border-2 border-dashed border-black rounded-xl p-6 text-center bg-[#FFFDF5]">
+              <p class="text-sm font-bold text-neutral-600">Belum ada kategori {{ jenis() }}.</p>
+            </div>
+          } @else {
+            <ul class="space-y-2">
+              @for (kat of kategoriForm(); track kat.id) {
+                <li class="border-2 border-black rounded-xl p-3 bg-[#FFFDF5] flex items-center gap-2">
+                  @if (editKategoriId() === kat.id) {
+                    <input
+                      type="text"
+                      [(ngModel)]="editKategoriNama"
+                      (keydown.enter)="$event.preventDefault(); simpanEditKategori(kat.id)"
+                      aria-label="Ubah nama kategori"
+                      class="flex-1 min-w-0 border-2 border-black rounded-lg px-2.5 py-1.5 text-sm font-bold focus:outline-none focus:bg-[#FEF9C3]"
+                    />
+                    <button
+                      type="button"
+                      (click)="simpanEditKategori(kat.id)"
+                      [disabled]="savingKategori()"
+                      class="border-2 border-black rounded-lg px-2.5 py-1.5 text-xs font-black bg-[#86EFAC] cursor-pointer"
+                    >
+                      Simpan
+                    </button>
+                    <button
+                      type="button"
+                      (click)="batalEditKategori()"
+                      class="border-2 border-black rounded-lg px-2.5 py-1.5 text-xs font-black bg-white cursor-pointer"
+                    >
+                      Batal
+                    </button>
+                  } @else {
+                    <span class="flex-1 min-w-0 truncate text-sm font-black">{{ kat.nama }}</span>
+                    <button
+                      type="button"
+                      (click)="mulaiEditKategori(kat)"
+                      class="border-2 border-black rounded-lg px-2.5 py-1 text-xs font-black bg-[#BAE6FD] cursor-pointer"
+                    >
+                      Ubah
+                    </button>
+                    <button
+                      type="button"
+                      (click)="mintaHapusKategori(kat)"
+                      [disabled]="savingKategori()"
+                      class="border-2 border-black rounded-lg px-2.5 py-1 text-xs font-black bg-[#FCA5A5] cursor-pointer"
+                    >
+                      Hapus
+                    </button>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      }
+    </main>
+  </div>
+
+  <!-- Hujan kacang saat transaksi tersimpan -->
+  @if (cheer()) {
+    <div aria-hidden="true" class="pointer-events-none">
+      @for (i of kacangJatuh; track i) {
+        <span class="acorn-fall" [style.left.%]="i * 13" [style.animation-delay.s]="i * 0.08">🌰</span>
+      }
+    </div>
+  }
+
+  <!-- Modal Konfirmasi Hapus -->
+  @if (konfirmasiHapus(); as k) {
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      (click)="batalHapus()"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-hapus-judul"
+    >
+      <div
+        class="neo-card bg-white p-5 w-full max-w-sm space-y-4 pop-in"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="flex items-start gap-3">
+          <span class="text-2xl leading-none" aria-hidden="true">🗑️</span>
+          <div class="min-w-0">
+            <h3 id="modal-hapus-judul" class="text-base font-black text-black">
+              {{ k.judul }}
+            </h3>
+            <p class="text-sm font-bold text-neutral-700 mt-1 break-words">
+              {{ k.detail }}
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button
+            type="button"
+            (click)="batalHapus()"
+            [disabled]="deleting()"
+            class="neo-btn bg-white hover:bg-[#F3F4F6] text-black text-sm font-black py-2.5 cursor-pointer disabled:opacity-50"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            (click)="konfirmasiHapusYa()"
+            [disabled]="deleting()"
+            class="neo-btn bg-[#F87171] hover:bg-[#EF4444] text-black text-sm font-black py-2.5 cursor-pointer disabled:opacity-50"
+          >
+            {{ deleting() ? 'Menghapus...' : 'Ya, Hapus' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Toast -->
+  @if (toast(); as t) {
+    <div
+      class="toast-in fixed z-50 right-4 neo-card px-4 py-3 text-sm font-black max-w-[calc(100vw-2rem)]"
+      style="bottom: calc(1rem + env(safe-area-inset-bottom, 0px))"
+      [class]="t.jenis === 'error' ? 'bg-[#FCA5A5]' : 'bg-[#BBF7D0]'"
+      role="status"
+    >
+      {{ t.pesan }}
+    </div>
+  }
+</div>
