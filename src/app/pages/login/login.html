@@ -1,31 +1,31 @@
-<div class="neo-grid relative min-h-screen overflow-hidden bg-[#FFFDF5] flex items-center justify-center p-4 pb-20">
+<div class="neo-grid relative min-h-dvh overflow-hidden bg-[#FFFDF5] flex items-center justify-center px-4 py-8 pb-24 sm:px-6">
   <!-- Dekorasi melayang -->
   <div aria-hidden="true" class="pointer-events-none select-none">
-    <span class="absolute left-[7%] top-[14%] text-5xl float-slow">🌰</span>
-    <span class="absolute right-[9%] top-[20%] text-5xl float-slow" style="animation-delay: -2s">🪙</span>
-    <span class="absolute left-[12%] bottom-[24%] text-4xl float-slow" style="animation-delay: -4s">🪙</span>
-    <span class="absolute right-[13%] bottom-[28%] text-5xl float-slow" style="animation-delay: -1s">🌰</span>
+    <span class="absolute left-[5%] top-[10%] text-4xl sm:text-5xl float-slow">🌰</span>
+    <span class="absolute right-[7%] top-[14%] text-4xl sm:text-5xl float-slow" style="animation-delay: -2s">🪙</span>
+    <span class="absolute left-[8%] bottom-[20%] text-3xl sm:text-4xl float-slow" style="animation-delay: -4s">🪙</span>
+    <span class="absolute right-[9%] bottom-[22%] text-4xl sm:text-5xl float-slow" style="animation-delay: -1s">🌰</span>
   </div>
 
-  <main class="relative w-full max-w-md">
+  <main class="relative w-full max-w-lg sm:max-w-xl">
     <!-- Tupai duduk di atas kartu -->
-    <div class="relative z-10 mx-auto -mb-5 w-40 pop-in">
+    <div class="relative z-10 mx-auto -mb-6 w-44 sm:w-52 pop-in">
       <app-squirrel [mood]="mood()" />
       <div
-        class="absolute -right-6 -top-2 sm:-right-20 rotate-3 border-[3px] border-black rounded-xl bg-white px-3 py-1.5 text-xs font-black shadow-[3px_3px_0px_0px_#000] whitespace-nowrap"
+        class="absolute -right-2 -top-3 sm:-right-16 sm:-top-2 rotate-3 border-[3px] border-black rounded-xl bg-white px-3.5 py-2 text-xs sm:text-sm font-black shadow-[3px_3px_0px_0px_#000] whitespace-nowrap"
         role="status"
       >
         {{ sapaan() }}
       </div>
     </div>
 
-    <div class="neo-card bg-[#FEF08A] p-8 pt-10 pop-in" style="animation-delay: 0.08s">
-      <div class="text-center mb-7">
-        <div class="inline-block -rotate-2 bg-white border-[3px] border-black rounded-xl px-4 py-2 shadow-[4px_4px_0px_0px_#000] mb-4">
-          <span class="text-2xl font-black tracking-tight">Dompetku</span>
+    <div class="neo-card bg-[#FEF08A] p-6 pt-10 sm:p-10 sm:pt-12 pop-in" style="animation-delay: 0.08s">
+      <div class="text-center mb-7 sm:mb-8">
+        <div class="inline-block -rotate-2 bg-white border-[3px] border-black rounded-xl px-5 py-2.5 shadow-[4px_4px_0px_0px_#000] mb-4">
+          <span class="text-2xl sm:text-3xl font-black tracking-tight">Dompetku</span>
         </div>
-        <h1 class="text-3xl font-black text-black leading-tight">Catat uangmu!</h1>
-        <p class="text-sm font-medium text-neutral-800 mt-1.5">
+        <h1 class="text-3xl sm:text-4xl font-black text-black leading-tight">Catat uangmu!</h1>
+        <p class="text-sm sm:text-base font-medium text-neutral-800 mt-2">
           Biar gaji &amp; jajan nggak numpang lewat doang.
         </p>
       </div>
@@ -35,9 +35,9 @@
         type="button"
         (click)="loginGoogle()"
         [disabled]="isLoading()"
-        class="neo-btn w-full bg-white hover:bg-[#BAE6FD] text-black font-black py-3.5 px-4 flex items-center justify-center gap-3 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+        class="neo-btn w-full bg-white hover:bg-[#BAE6FD] text-black text-base sm:text-lg font-black py-4 px-5 flex items-center justify-center gap-3 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+        <svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
           <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
           <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
@@ -56,13 +56,13 @@
       }
 
       <!-- Nilai jual singkat -->
-      <ul class="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-2 text-center">
-        <li class="border-2 border-black rounded-lg bg-[#BBF7D0] px-2 py-2 text-xs font-black">Catat dalam 5 detik</li>
-        <li class="border-2 border-black rounded-lg bg-[#FBCFE8] px-2 py-2 text-xs font-black">Lihat uangmu pergi ke mana</li>
-        <li class="border-2 border-black rounded-lg bg-[#BAE6FD] px-2 py-2 text-xs font-black">Tupai ikut ngingetin</li>
+      <ul class="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-center">
+        <li class="border-2 border-black rounded-lg bg-[#BBF7D0] px-3 py-2.5 text-xs sm:text-sm font-black">Catat dalam 5 detik</li>
+        <li class="border-2 border-black rounded-lg bg-[#FBCFE8] px-3 py-2.5 text-xs sm:text-sm font-black">Lihat uangmu pergi ke mana</li>
+        <li class="border-2 border-black rounded-lg bg-[#BAE6FD] px-3 py-2.5 text-xs sm:text-sm font-black">Tupai ikut ngingetin</li>
       </ul>
 
-      <p class="text-xs text-center font-semibold text-neutral-700 mt-5">
+      <p class="text-xs sm:text-sm text-center font-semibold text-neutral-700 mt-5">
         Aman &amp; data tersimpan privat di akunmu.
       </p>
     </div>
@@ -71,7 +71,7 @@
   <!-- Teks berjalan -->
   <div
     aria-hidden="true"
-    class="absolute bottom-0 inset-x-0 border-t-4 border-black bg-black text-[#FEF08A] overflow-hidden whitespace-nowrap py-2.5 text-sm font-black"
+    class="absolute bottom-0 inset-x-0 border-t-4 border-black bg-black text-[#FEF08A] overflow-hidden whitespace-nowrap py-3 text-sm sm:text-base font-black"
     style="padding-bottom: calc(0.625rem + env(safe-area-inset-bottom, 0px))"
   >
     <div class="marquee-track">
