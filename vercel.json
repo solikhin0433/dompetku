@@ -1,0 +1,10 @@
+{
+  "buildCommand": "node scripts/set-env.mjs && npm run build",
+  "outputDirectory": "dist/dompetku/browser",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
