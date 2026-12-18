@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { User } from '@supabase/supabase-js';
 import { SupabaseService } from './core/services/supabase';
+import { PwaService } from './core/services/pwa';
 import { Login } from './pages/login/login';
 import { Dashboard } from './pages/dashboard/dashboard';
 
@@ -12,6 +13,7 @@ import { Dashboard } from './pages/dashboard/dashboard';
 })
 export class App implements OnInit {
   private supabaseService = inject(SupabaseService);
+  private _pwa = inject(PwaService);
   user = signal<User | null>(null);
   loading = signal(true);
 

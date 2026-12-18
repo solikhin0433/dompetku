@@ -2,6 +2,7 @@ import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular
 import { FormsModule } from '@angular/forms';
 import { User } from '@supabase/supabase-js';
 import { SupabaseService } from '../../core/services/supabase';
+import { PwaService } from '../../core/services/pwa';
 import { Squirrel, SquirrelMood } from '../../shared/squirrel/squirrel';
 
 type Jenis = 'pemasukan' | 'pengeluaran';
@@ -78,6 +79,7 @@ const tglLokal = (d: Date = new Date()) =>
 })
 export class Dashboard implements OnInit, OnDestroy {
   private supabaseService = inject(SupabaseService);
+  pwa = inject(PwaService);
 
   readonly nominalCepat = [10000, 25000, 50000, 100000];
   readonly dompetOpsi = ['Tunai', 'DANA', 'BCA', 'BRI', 'Mandiri', 'GoPay', 'OVO', 'ShopeePay'];
@@ -569,6 +571,13 @@ export class Dashboard implements OnInit, OnDestroy {
     a.click();
     URL.revokeObjectURL(url);
     this.tampilToast('CSV bulan ini sudah diunduh.', 'ok');
+  }
+
+  async installPwa() {
+    const ok = await this.pwa.install();
+    if (ok) {
+      this.tampilToast('Dompetku berhasil di-install!', 'ok');
+    }
   }
 
   async logout() {
