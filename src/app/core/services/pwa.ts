@@ -1,4 +1,6 @@
-import { Injectable, signal } from '@angular/core';
+import { ApplicationRef, Injectable, inject, signal } from '@angular/core';
+import { SwUpdate } from '@angular/service-worker';
+import { filter, first } from 'rxjs';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -9,28 +11,91 @@ interface BeforeInstallPromptEvent extends Event {
   providedIn: 'root',
 })
 export class PwaService {
+  private swUpdate = inject(SwUpdate);
+  private appRef = inject(ApplicationRef);
+
   private deferredPrompt: BeforeInstallPromptEvent | null = null;
   readonly canInstall = signal(false);
+  readonly updateReady = signal(false);
+  readonly updating = signal(false);
 
   constructor() {
     if (typeof window === 'undefined') return;
 
+    this.initInstallPrompt();
+    this.initAutoUpdate();
+  }
+
+  private initInstallPrompt() {
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
 
-    if (isStandalone) return;
+    if (!isStandalone) {
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        this.deferredPrompt = e as BeforeInstallPromptEvent;
+        this.canInstall.set(true);
+      });
 
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      this.deferredPrompt = e as BeforeInstallPromptEvent;
-      this.canInstall.set(true);
+      window.addEventListener('appinstalled', () => {
+        this.deferredPrompt = null;
+        this.canInstall.set(false);
+      });
+    }
+  }
+
+  private initAutoUpdate() {
+    if (!this.swUpdate.isEnabled) return;
+
+    // Munculkan notifikasi begitu versi baru selesai diunduh di latar belakang
+    this.swUpdate.versionUpdates
+      .pipe(filter((evt) => evt.type === 'VERSION_READY'))
+      .subscribe(() => {
+        this.updateReady.set(true);
+      });
+
+    // Cek pembaruan saat aplikasi selesai dimuat pertama kali
+    this.appRef.isStable
+      .pipe(first((stable) => stable))
+      .subscribe(() => {
+        void this.checkForUpdate();
+      });
+
+    // Cek pembaruan setiap kali aplikasi/PWA dibuka kembali dari latar belakang
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        void this.checkForUpdate();
+      }
     });
 
-    window.addEventListener('appinstalled', () => {
-      this.deferredPrompt = null;
-      this.canInstall.set(false);
-    });
+    // Cek berkala tiap 30 menit selama aplikasi terbuka
+    setInterval(() => {
+      void this.checkForUpdate();
+    }, 30 * 60 * 1000);
+  }
+
+  async checkForUpdate(): Promise<void> {
+    if (!this.swUpdate.isEnabled) return;
+    try {
+      await this.swUpdate.checkForUpdate();
+    } catch {
+      // Abaikan jika sedang offline
+    }
+  }
+
+  async applyUpdate(): Promise<void> {
+    if (!this.swUpdate.isEnabled || this.updating()) return;
+    this.updating.set(true);
+    try {
+      await this.swUpdate.activateUpdate();
+    } finally {
+      document.location.reload();
+    }
+  }
+
+  dismissUpdate(): void {
+    this.updateReady.set(false);
   }
 
   async install(): Promise<boolean> {

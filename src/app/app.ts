@@ -13,7 +13,7 @@ import { Dashboard } from './pages/dashboard/dashboard';
 })
 export class App implements OnInit {
   private supabaseService = inject(SupabaseService);
-  private _pwa = inject(PwaService);
+  pwa = inject(PwaService);
   user = signal<User | null>(null);
   loading = signal(true);
 
