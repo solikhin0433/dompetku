@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { User } from '@supabase/supabase-js';
 import { SupabaseService } from '../../core/services/supabase';
 import { PwaService } from '../../core/services/pwa';
+import { buatLaporanPdfBlob } from '../../core/utils/pdf-export';
 import { Squirrel, SquirrelMood } from '../../shared/squirrel/squirrel';
 
 type Jenis = 'pemasukan' | 'pengeluaran';
@@ -543,34 +544,38 @@ export class Dashboard implements OnInit, OnDestroy {
   }
 
   // ---------- Ekspor ----------
-  exportCsv() {
+  exportPdf() {
     const data = this.bulanList();
     if (data.length === 0) {
       this.tampilToast('Belum ada transaksi di bulan ini.', 'error');
       return;
     }
 
-    const baris: string[][] = [['Tanggal', 'Jenis', 'Kategori', 'Dompet', 'Catatan', 'Nominal']];
-    for (const t of data) {
-      baris.push([
-        t.tanggal_transaksi,
-        t.jenis,
-        t.uang_kategori?.nama ?? '',
-        t.dompet ?? '',
-        t.catatan ?? '',
-        String(t.nominal),
-      ]);
-    }
-    const csv =
-      '\uFEFF' + baris.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const selisih = this.totalPemasukan() - this.totalPengeluaran();
+    const blob = buatLaporanPdfBlob({
+      judul: 'Dompetku - Laporan Transaksi',
+      bulanLabel: this.namaBulan(),
+      totalPemasukan: '+ ' + this.formatRupiah(this.totalPemasukan()),
+      totalPengeluaran: '- ' + this.formatRupiah(this.totalPengeluaran()),
+      saldoBulan: (selisih >= 0 ? '+ ' : '- ') + this.formatRupiah(Math.abs(selisih)),
+      baris: data.map((t) => ({
+        tanggal: t.tanggal_transaksi,
+        jenis: t.jenis === 'pemasukan' ? 'Pemasukan' : 'Pengeluaran',
+        kategori: t.uang_kategori?.nama ?? '-',
+        dompet: t.dompet ?? '-',
+        catatan: t.catatan ?? '-',
+        nominal: (t.jenis === 'pemasukan' ? '+ ' : '- ') + this.formatRupiah(t.nominal),
+        isMasuk: t.jenis === 'pemasukan',
+      })),
+    });
 
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `dompetku-${this.bulan()}.csv`;
+    a.download = `dompetku-${this.bulan()}.pdf`;
     a.click();
     URL.revokeObjectURL(url);
-    this.tampilToast('CSV bulan ini sudah diunduh.', 'ok');
+    this.tampilToast('PDF bulan ini sudah diunduh.', 'ok');
   }
 
   async installPwa() {
