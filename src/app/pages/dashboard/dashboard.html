@@ -160,26 +160,37 @@
           </div>
         </section>
 
-        <!-- Pemilih bulan -->
-        <div class="flex items-center justify-between gap-3 pop-in">
-          <button
-            type="button"
-            (click)="geserBulan(-1)"
-            aria-label="Bulan sebelumnya"
-            class="neo-btn bg-white px-4 py-2 font-black cursor-pointer"
-          >
-            ‹
-          </button>
-          <h2 class="text-lg md:text-xl font-black text-center">{{ namaBulan() }}</h2>
-          <button
-            type="button"
-            (click)="geserBulan(1)"
-            [disabled]="!bisaMaju()"
-            aria-label="Bulan berikutnya"
-            class="neo-btn bg-white px-4 py-2 font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            ›
-          </button>
+        <!-- Pemilih & filter bulan -->
+        <div class="neo-card bg-[#FEF08A] p-3 flex flex-wrap items-center justify-between gap-2.5 pop-in">
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="geserBulan(-1)"
+              aria-label="Bulan sebelumnya"
+              class="neo-btn bg-white px-3.5 py-1.5 font-black cursor-pointer"
+            >
+              ‹
+            </button>
+            <h2 class="text-base md:text-lg font-black">{{ namaBulan() }}</h2>
+            <button
+              type="button"
+              (click)="geserBulan(1)"
+              [disabled]="!bisaMaju()"
+              aria-label="Bulan berikutnya"
+              class="neo-btn bg-white px-3.5 py-1.5 font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              ›
+            </button>
+          </div>
+
+          <input
+            type="month"
+            [ngModel]="bulan()"
+            (ngModelChange)="setBulan($event)"
+            [max]="bulanSekarang"
+            aria-label="Filter bulan"
+            class="border-2 border-black rounded-lg bg-white px-2.5 py-1.5 text-base sm:text-xs font-black focus:outline-none focus:bg-[#FEF9C3]"
+          />
         </div>
 
         <!-- 3 Kartu Ringkasan -->
@@ -239,6 +250,34 @@
                   <div class="h-4 border-2 border-black rounded-full bg-white overflow-hidden">
                     <div class="bar-fill h-full" [style.width.%]="b.persen" [style.background-color]="b.warna"></div>
                   </div>
+                </div>
+              }
+            </div>
+
+            <!-- Paginasi (5 data per halaman) -->
+            <div class="mt-5 pt-4 border-t-2 border-black flex flex-wrap items-center justify-between gap-3">
+              <p class="text-xs font-black text-neutral-700">
+                Halaman {{ halamanAktif() }} dari {{ totalHalaman() }} · {{ jumlahTampil() }} transaksi
+              </p>
+
+              @if (totalHalaman() > 1) {
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    (click)="geserHalaman(-1)"
+                    [disabled]="halamanAktif() <= 1"
+                    class="neo-btn bg-white hover:bg-[#FEF9C3] px-3 py-1.5 text-xs font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    ‹ Sebelumnya
+                  </button>
+                  <button
+                    type="button"
+                    (click)="geserHalaman(1)"
+                    [disabled]="halamanAktif() >= totalHalaman()"
+                    class="neo-btn bg-white hover:bg-[#FEF9C3] px-3 py-1.5 text-xs font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Berikutnya ›
+                  </button>
                 </div>
               }
             </div>
@@ -402,26 +441,37 @@
 
       <!-- ==================== MENU 3: RIWAYAT ==================== -->
       @if (menuAktif() === 'riwayat') {
-        <!-- Pemilih bulan -->
-        <div class="flex items-center justify-between gap-3 pop-in">
-          <button
-            type="button"
-            (click)="geserBulan(-1)"
-            aria-label="Bulan sebelumnya"
-            class="neo-btn bg-white px-4 py-2 font-black cursor-pointer"
-          >
-            ‹
-          </button>
-          <h2 class="text-lg md:text-xl font-black text-center">{{ namaBulan() }}</h2>
-          <button
-            type="button"
-            (click)="geserBulan(1)"
-            [disabled]="!bisaMaju()"
-            aria-label="Bulan berikutnya"
-            class="neo-btn bg-white px-4 py-2 font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            ›
-          </button>
+        <!-- Pemilih & filter bulan -->
+        <div class="neo-card bg-[#FEF08A] p-3 flex flex-wrap items-center justify-between gap-2.5 pop-in">
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="geserBulan(-1)"
+              aria-label="Bulan sebelumnya"
+              class="neo-btn bg-white px-3.5 py-1.5 font-black cursor-pointer"
+            >
+              ‹
+            </button>
+            <h2 class="text-base md:text-lg font-black">{{ namaBulan() }}</h2>
+            <button
+              type="button"
+              (click)="geserBulan(1)"
+              [disabled]="!bisaMaju()"
+              aria-label="Bulan berikutnya"
+              class="neo-btn bg-white px-3.5 py-1.5 font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              ›
+            </button>
+          </div>
+
+          <input
+            type="month"
+            [ngModel]="bulan()"
+            (ngModelChange)="setBulan($event)"
+            [max]="bulanSekarang"
+            aria-label="Filter bulan"
+            class="border-2 border-black rounded-lg bg-white px-2.5 py-1.5 text-base sm:text-xs font-black focus:outline-none focus:bg-[#FEF9C3]"
+          />
         </div>
 
         <section class="neo-card bg-white p-5 pop-in">
@@ -442,7 +492,7 @@
               @for (f of filterOpsi; track f.nilai) {
                 <button
                   type="button"
-                  (click)="filterJenis.set(f.nilai)"
+                  (click)="setFilterJenis(f.nilai)"
                   [attr.aria-pressed]="filterJenis() === f.nilai"
                   [class]="filterJenis() === f.nilai
                     ? 'border-2 border-black rounded-lg bg-[#FDE047] shadow-[2px_2px_0px_0px_#000] px-3 py-1.5 text-xs font-black cursor-pointer'
@@ -455,7 +505,7 @@
             <input
               type="search"
               [ngModel]="cari()"
-              (ngModelChange)="cari.set($event)"
+              (ngModelChange)="setCari($event)"
               placeholder="Cari catatan, dompet, atau kategori..."
               aria-label="Cari transaksi"
               class="flex-1 min-w-0 border-2 border-black rounded-lg px-3 py-2 text-base sm:text-sm font-bold focus:outline-none focus:bg-[#FEF9C3]"
@@ -547,6 +597,34 @@
                       </div>
                     </div>
                   }
+                </div>
+              }
+            </div>
+
+            <!-- Paginasi (5 data per halaman) -->
+            <div class="mt-5 pt-4 border-t-2 border-black flex flex-wrap items-center justify-between gap-3">
+              <p class="text-xs font-black text-neutral-700">
+                Halaman {{ halamanAktif() }} dari {{ totalHalaman() }} · {{ jumlahTampil() }} transaksi
+              </p>
+
+              @if (totalHalaman() > 1) {
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    (click)="geserHalaman(-1)"
+                    [disabled]="halamanAktif() <= 1"
+                    class="neo-btn bg-white hover:bg-[#FEF9C3] px-3 py-1.5 text-xs font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    ‹ Sebelumnya
+                  </button>
+                  <button
+                    type="button"
+                    (click)="geserHalaman(1)"
+                    [disabled]="halamanAktif() >= totalHalaman()"
+                    class="neo-btn bg-white hover:bg-[#FEF9C3] px-3 py-1.5 text-xs font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    Berikutnya ›
+                  </button>
                 </div>
               }
             </div>

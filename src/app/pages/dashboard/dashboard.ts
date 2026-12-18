@@ -90,6 +90,8 @@ export class Dashboard implements OnInit, OnDestroy {
     { nilai: 'pengeluaran', label: 'Pengeluaran' },
   ];
   readonly kacangJatuh = [1, 2, 3, 4, 5, 6, 7];
+  readonly perHalaman = 5;
+  readonly bulanSekarang = tglLokal().slice(0, 7);
   readonly menuOpsi: { id: MenuAktif; label: string; ikon: string }[] = [
     { id: 'ringkasan', label: 'Ringkasan', ikon: '🏠' },
     { id: 'catat', label: 'Catat Transaksi', ikon: '➕' },
@@ -111,6 +113,7 @@ export class Dashboard implements OnInit, OnDestroy {
   bulan = signal(tglLokal().slice(0, 7)); // 'YYYY-MM'
   filterJenis = signal<FilterJenis>('semua');
   cari = signal('');
+  halaman = signal(1);
   konfirmasiHapus = signal<KonfirmasiHapus | null>(null);
   deleting = signal(false);
   editId = signal<string | null>(null);
@@ -190,7 +193,7 @@ export class Dashboard implements OnInit, OnDestroy {
     return new Date(y, m - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
   });
 
-  bisaMaju = computed(() => this.bulan() < tglLokal().slice(0, 7));
+  bisaMaju = computed(() => this.bulan() < this.bulanSekarang);
 
   kategoriForm = computed(() => this.kategoriList().filter((k) => k.jenis === this.jenis()));
 
@@ -213,21 +216,37 @@ export class Dashboard implements OnInit, OnDestroy {
       }));
   });
 
-  /** Riwayat yang sudah difilter dan dikelompokkan per hari (data sudah urut terbaru dari query) */
-  grup = computed<GrupHari[]>(() => {
+  /** Semua transaksi bulan terpilih yang lolos filter jenis & kata kunci */
+  riwayatFiltered = computed<Transaksi[]>(() => {
     const q = this.cari().trim().toLowerCase();
     const f = this.filterJenis();
-    const peta = new Map<string, GrupHari>();
 
-    for (const t of this.bulanList()) {
-      if (f !== 'semua' && t.jenis !== f) continue;
+    return this.bulanList().filter((t) => {
+      if (f !== 'semua' && t.jenis !== f) return false;
       if (
         q &&
         !`${t.catatan ?? ''} ${t.dompet ?? ''} ${t.uang_kategori?.nama ?? ''}`.toLowerCase().includes(q)
       ) {
-        continue;
+        return false;
       }
+      return true;
+    });
+  });
 
+  totalHalaman = computed(() => Math.max(1, Math.ceil(this.riwayatFiltered().length / this.perHalaman)));
+
+  halamanAktif = computed(() => Math.min(this.halaman(), this.totalHalaman()));
+
+  private riwayatPaginated = computed<Transaksi[]>(() => {
+    const start = (this.halamanAktif() - 1) * this.perHalaman;
+    return this.riwayatFiltered().slice(start, start + this.perHalaman);
+  });
+
+  /** Riwayat halaman aktif yang dikelompokkan per hari */
+  grup = computed<GrupHari[]>(() => {
+    const peta = new Map<string, GrupHari>();
+
+    for (const t of this.riwayatPaginated()) {
       let g = peta.get(t.tanggal_transaksi);
       if (!g) {
         g = {
@@ -244,7 +263,7 @@ export class Dashboard implements OnInit, OnDestroy {
     return [...peta.values()];
   });
 
-  jumlahTampil = computed(() => this.grup().reduce((s, g) => s + g.items.length, 0));
+  jumlahTampil = computed(() => this.riwayatFiltered().length);
 
   // ---------- Lifecycle ----------
   async ngOnInit() {
@@ -534,13 +553,39 @@ export class Dashboard implements OnInit, OnDestroy {
     this.tampilToast('Kategori dihapus.', 'ok');
   }
 
-  // ---------- Navigasi bulan ----------
+  // ---------- Navigasi bulan & halaman ----------
   geserBulan(delta: number) {
     if (delta > 0 && !this.bisaMaju()) return;
     const [y, m] = this.bulan().split('-').map(Number);
     const d = new Date(y, m - 1 + delta, 1);
     this.bulan.set(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
+    this.halaman.set(1);
     this.konfirmasiHapus.set(null);
+  }
+
+  setBulan(nilai: string) {
+    if (!nilai) return;
+    const target = nilai > this.bulanSekarang ? this.bulanSekarang : nilai;
+    this.bulan.set(target);
+    this.halaman.set(1);
+    this.konfirmasiHapus.set(null);
+  }
+
+  setFilterJenis(nilai: FilterJenis) {
+    this.filterJenis.set(nilai);
+    this.halaman.set(1);
+  }
+
+  setCari(nilai: string) {
+    this.cari.set(nilai);
+    this.halaman.set(1);
+  }
+
+  geserHalaman(delta: number) {
+    const target = this.halamanAktif() + delta;
+    if (target < 1 || target > this.totalHalaman()) return;
+    this.halaman.set(target);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   // ---------- Ekspor ----------
