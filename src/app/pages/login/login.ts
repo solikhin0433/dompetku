@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { SupabaseService } from '../../core/services/supabase';
+import { PwaService } from '../../core/services/pwa';
 import { Squirrel, SquirrelMood } from '../../shared/squirrel/squirrel';
 
 @Component({
@@ -10,6 +11,7 @@ import { Squirrel, SquirrelMood } from '../../shared/squirrel/squirrel';
 })
 export class Login {
   private supabaseService = inject(SupabaseService);
+  pwa = inject(PwaService);
 
   isLoading = signal(false);
   error = signal('');

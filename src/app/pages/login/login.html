@@ -46,6 +46,17 @@
         <span>{{ isLoading() ? 'Membuka Google...' : 'Masuk dengan Google' }}</span>
       </button>
 
+      <!-- Tombol Install PWA -->
+      @if (pwa.canInstall()) {
+        <button
+          type="button"
+          (click)="pwa.install()"
+          class="neo-btn mt-3 w-full bg-[#86EFAC] hover:bg-[#4ADE80] text-black text-sm sm:text-base font-black py-3 px-4 flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <span>📲 Install Aplikasi di HP</span>
+        </button>
+      }
+
       @if (error()) {
         <div
           class="toast-in mt-4 border-[3px] border-black rounded-xl bg-[#FCA5A5] px-3 py-2.5 text-sm font-bold text-black"

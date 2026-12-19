@@ -10,6 +10,59 @@
   <app-dashboard />
 }
 
+<!-- Modal Panduan Install PWA di iPhone/iOS -->
+@if (pwa.showIosGuide()) {
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+    (click)="pwa.closeIosGuide()"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modal-ios-judul"
+  >
+    <div
+      class="neo-card bg-white p-5 w-full max-w-sm space-y-4 pop-in"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl leading-none" aria-hidden="true">📲</span>
+          <h3 id="modal-ios-judul" class="text-base font-black text-black">
+            Cara Install di iPhone
+          </h3>
+        </div>
+        <button
+          type="button"
+          (click)="pwa.closeIosGuide()"
+          aria-label="Tutup panduan"
+          class="border-2 border-black rounded-lg bg-white px-2 py-0.5 text-xs font-black cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <ol class="space-y-2.5 text-sm font-bold text-neutral-800 list-decimal list-inside">
+        <li>
+          Pastikan link dibuka di browser <span class="bg-[#FEF08A] px-1.5 py-0.5 rounded border border-black font-black">Safari</span> (bukan browser dalam WhatsApp/IG).
+        </li>
+        <li>
+          Ketuk tombol <span class="bg-[#BAE6FD] px-1.5 py-0.5 rounded border border-black font-black">Share (↑)</span> di bagian bawah/atas layar.
+        </li>
+        <li>
+          Scroll ke bawah, pilih <span class="bg-[#BBF7D0] px-1.5 py-0.5 rounded border border-black font-black">Add to Home Screen</span>, lalu ketuk <strong>Add</strong>.
+        </li>
+      </ol>
+
+      <button
+        type="button"
+        (click)="pwa.closeIosGuide()"
+        class="neo-btn w-full bg-[#FEF08A] hover:bg-[#FDE047] text-black text-sm font-black py-2.5 cursor-pointer"
+      >
+        Mengerti
+      </button>
+    </div>
+  </div>
+}
+
 <!-- Notifikasi pembaruan PWA otomatis -->
 @if (pwa.updateReady()) {
   <div
