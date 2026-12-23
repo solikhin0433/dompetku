@@ -133,8 +133,25 @@
       <!-- ==================== MENU 1: RINGKASAN ==================== -->
       @if (menuAktif() === 'ringkasan') {
         <!-- Tupai penjaga dompet -->
-        <section class="neo-card bg-white p-4 md:p-5 grid grid-cols-1 md:grid-cols-[170px_1fr] gap-4 items-center pop-in">
-          <div class="mx-auto w-36 md:w-full">
+        <section class="neo-card bg-white p-4 md:p-5 grid grid-cols-1 md:grid-cols-[180px_1fr] gap-4 items-center pop-in">
+          <div class="relative mx-auto w-36 md:w-40 pt-10 md:pt-8">
+            <!-- Gelembung dialog komik/anime -->
+            <div
+              class="absolute -left-4 top-0 md:-left-2 z-10 inline-flex items-center justify-center bg-white border-[2.5px] border-black rounded-full px-3.5 py-1.5 text-[11px] font-black uppercase tracking-wide text-black shadow-[2px_2px_0px_0px_#000] whitespace-nowrap"
+              role="status"
+            >
+              <span>HALO, {{ namaPengguna().split(' ')[0] }}! 👋</span>
+              <!-- Ekor gelembung komik mengarah ke kepala tupai -->
+              <svg
+                class="absolute -bottom-3 right-6 w-5 h-3.5 pointer-events-none"
+                viewBox="0 0 20 14"
+                aria-hidden="true"
+              >
+                <path d="M 2 0 L 14 13 L 13 0 Z" fill="#fff" />
+                <path d="M 2 0 L 14 13 L 13 0" fill="none" stroke="#000" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+              </svg>
+            </div>
+
             <app-squirrel [mood]="mood()" />
           </div>
 
@@ -232,55 +249,409 @@
           </button>
         </div>
 
-        <!-- Ke mana uangmu pergi -->
+        <!-- ==================== GRAFIK 1: DONUT / PIE KATEGORI PENGELUARAN ==================== -->
         <section class="neo-card bg-[#E9D5FF] p-5 pop-in">
-          <h2 class="text-lg font-black mb-1">Ke mana uangmu pergi?</h2>
-          <p class="text-xs font-bold text-neutral-700 mb-4">Pengeluaran per kategori, {{ namaBulan() }}</p>
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-lg font-black">Ke mana uangmu pergi?</h2>
+              <p class="text-xs font-bold text-neutral-700">
+                Persentase pengeluaran per kategori · {{ namaBulan() }}
+              </p>
+            </div>
+
+            <!-- Toggle Donut vs Pie -->
+            <div class="flex gap-1.5" role="group" aria-label="Pilih bentuk grafik kategori">
+              <button
+                type="button"
+                (click)="donutTipe.set('donut')"
+                [attr.aria-pressed]="donutTipe() === 'donut'"
+                [class]="donutTipe() === 'donut'
+                  ? 'border-2 border-black rounded-lg bg-[#FEF08A] shadow-[2px_2px_0px_0px_#000] px-2.5 py-1 text-xs font-black cursor-pointer'
+                  : 'border-2 border-black rounded-lg bg-white px-2.5 py-1 text-xs font-bold cursor-pointer hover:bg-[#FEF9C3]'"
+              >
+                Donut
+              </button>
+              <button
+                type="button"
+                (click)="donutTipe.set('pie')"
+                [attr.aria-pressed]="donutTipe() === 'pie'"
+                [class]="donutTipe() === 'pie'
+                  ? 'border-2 border-black rounded-lg bg-[#FEF08A] shadow-[2px_2px_0px_0px_#000] px-2.5 py-1 text-xs font-black cursor-pointer'
+                  : 'border-2 border-black rounded-lg bg-white px-2.5 py-1 text-xs font-bold cursor-pointer hover:bg-[#FEF9C3]'"
+              >
+                Pie
+              </button>
+            </div>
+          </div>
 
           @if (breakdown().length === 0) {
-            <p class="text-sm font-bold">Belum ada pengeluaran bulan ini. Tupai senang.</p>
+            <div class="border-2 border-dashed border-black rounded-xl p-6 text-center bg-white/80">
+              <p class="text-sm font-black">Belum ada pengeluaran bulan ini. Tupai senang! 🌰</p>
+            </div>
           } @else {
-            <div class="space-y-3">
-              @for (b of breakdown(); track b.nama) {
-                <div>
-                  <div class="flex justify-between gap-2 text-xs font-black mb-1">
-                    <span class="truncate">{{ b.nama }}</span>
-                    <span class="shrink-0">{{ formatRupiah(b.total) }} · {{ b.persen }}%</span>
-                  </div>
-                  <div class="h-4 border-2 border-black rounded-full bg-white overflow-hidden">
-                    <div class="bar-fill h-full" [style.width.%]="b.persen" [style.background-color]="b.warna"></div>
-                  </div>
-                </div>
-              }
-            </div>
+            <div class="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-5 items-center">
+              <!-- SVG Donut / Pie -->
+              <div class="mx-auto w-52 sm:w-56">
+                <svg viewBox="0 0 200 200" class="w-full h-auto overflow-visible" role="img" aria-label="Grafik persentase kategori pengeluaran">
+                  <!-- Bayangan neobrutalism -->
+                  <circle cx="104" cy="104" r="82" fill="#000" />
 
-            <!-- Paginasi (5 data per halaman) -->
-            <div class="mt-5 pt-4 border-t-2 border-black flex flex-wrap items-center justify-between gap-3">
-              <p class="text-xs font-black text-neutral-700">
-                Halaman {{ halamanAktif() }} dari {{ totalHalaman() }} · {{ jumlahTampil() }} transaksi
+                  @for (b of breakdown(); track b.nama; let i = $index) {
+                    @if (b.isFullCircle) {
+                      <circle
+                        cx="100"
+                        cy="100"
+                        r="82"
+                        [attr.fill]="b.warna"
+                        stroke="#000"
+                        [attr.stroke-width]="selectedKatIdx() === i ? 4.5 : 3"
+                        class="cursor-pointer transition-transform duration-150"
+                        (click)="pilihKategoriGrafik(i)"
+                      />
+                    } @else {
+                      <path
+                        [attr.d]="b.path"
+                        [attr.fill]="b.warna"
+                        stroke="#000"
+                        stroke-linejoin="round"
+                        [attr.stroke-width]="selectedKatIdx() === i ? 4.5 : 2.5"
+                        [attr.opacity]="selectedKatIdx() !== null && selectedKatIdx() !== i ? 0.45 : 1"
+                        class="cursor-pointer transition-opacity duration-150"
+                        (click)="pilihKategoriGrafik(i)"
+                      />
+                    }
+                  }
+
+                  @if (donutTipe() === 'donut') {
+                    <circle cx="100" cy="100" r="46" fill="#FFFDF5" stroke="#000" stroke-width="3" />
+                    @if (selectedKategori(); as sk) {
+                      <text x="100" y="90" text-anchor="middle" font-size="10" font-weight="800" fill="#525252">
+                        {{ sk.nama.length > 13 ? sk.nama.slice(0, 12) + '…' : sk.nama }}
+                      </text>
+                      <text x="100" y="108" text-anchor="middle" font-size="15" font-weight="900" fill="#000">
+                        {{ sk.persen }}%
+                      </text>
+                      <text x="100" y="122" text-anchor="middle" font-size="9.5" font-weight="800" fill="#000">
+                        {{ formatSingkat(sk.total) }}
+                      </text>
+                    } @else {
+                      <text x="100" y="92" text-anchor="middle" font-size="9.5" font-weight="800" fill="#525252">
+                        Total Keluar
+                      </text>
+                      <text x="100" y="111" text-anchor="middle" font-size="13.5" font-weight="900" fill="#000">
+                        {{ formatSingkat(totalPengeluaran()) }}
+                      </text>
+                      <text x="100" y="124" text-anchor="middle" font-size="8.5" font-weight="700" fill="#525252">
+                        Tap bagian grafik
+                      </text>
+                    }
+                  }
+                </svg>
+              </div>
+
+              <!-- Legenda Interaktif -->
+              <div class="space-y-2.5">
+                @for (b of breakdown(); track b.nama; let i = $index) {
+                  <button
+                    type="button"
+                    (click)="pilihKategoriGrafik(i)"
+                    [class]="selectedKatIdx() === i
+                      ? 'w-full text-left border-2 border-black rounded-xl p-2.5 bg-[#FEF08A] shadow-[3px_3px_0px_0px_#000] transition-all cursor-pointer'
+                      : 'w-full text-left border-2 border-black rounded-xl p-2.5 bg-white hover:bg-[#FFFDF5] transition-all cursor-pointer'"
+                  >
+                    <div class="flex items-center justify-between gap-2 text-xs font-black mb-1">
+                      <span class="flex items-center gap-2 min-w-0">
+                        <span
+                          class="w-3.5 h-3.5 rounded border-2 border-black shrink-0"
+                          [style.background-color]="b.warna"
+                        ></span>
+                        <span class="truncate">{{ b.nama }}</span>
+                        <span class="text-[10px] font-bold text-neutral-600 shrink-0">({{ b.jumlahTx }}x)</span>
+                      </span>
+                      <span class="shrink-0">{{ formatRupiah(b.total) }} · {{ b.persen }}%</span>
+                    </div>
+                    <div class="h-2.5 border-2 border-black rounded-full bg-[#FFFDF5] overflow-hidden">
+                      <div class="bar-fill h-full" [style.width.%]="b.persen" [style.background-color]="b.warna"></div>
+                    </div>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </section>
+
+        <!-- ==================== GRAFIK 2: TREN PEMASUKAN VS PENGELUARAN ==================== -->
+        <section class="neo-card bg-white p-5 pop-in">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-lg font-black">Tren Pemasukan vs Pengeluaran</h2>
+              <p class="text-xs font-bold text-neutral-600">
+                {{ trenPeriode() === 'mingguan' ? 'Perbandingan per minggu di ' + namaBulan() : 'Perbandingan 6 bulan terakhir' }}
               </p>
-
-              @if (totalHalaman() > 1) {
-                <div class="flex items-center gap-2">
-                  <button
-                    type="button"
-                    (click)="geserHalaman(-1)"
-                    [disabled]="halamanAktif() <= 1"
-                    class="neo-btn bg-white hover:bg-[#FEF9C3] px-3 py-1.5 text-xs font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    ‹ Sebelumnya
-                  </button>
-                  <button
-                    type="button"
-                    (click)="geserHalaman(1)"
-                    [disabled]="halamanAktif() >= totalHalaman()"
-                    class="neo-btn bg-white hover:bg-[#FEF9C3] px-3 py-1.5 text-xs font-black cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    Berikutnya ›
-                  </button>
-                </div>
-              }
             </div>
+
+            <div class="flex flex-wrap gap-2">
+              <!-- Toggle Mingguan vs Bulanan -->
+              <div class="flex gap-1" role="group" aria-label="Pilih rentang tren">
+                <button
+                  type="button"
+                  (click)="setTrenPeriode('mingguan')"
+                  [attr.aria-pressed]="trenPeriode() === 'mingguan'"
+                  [class]="trenPeriode() === 'mingguan'
+                    ? 'border-2 border-black rounded-lg bg-[#BAE6FD] shadow-[2px_2px_0px_0px_#000] px-2.5 py-1 text-xs font-black cursor-pointer'
+                    : 'border-2 border-black rounded-lg bg-white px-2.5 py-1 text-xs font-bold cursor-pointer hover:bg-[#F0F9FF]'"
+                >
+                  Mingguan
+                </button>
+                <button
+                  type="button"
+                  (click)="setTrenPeriode('bulanan')"
+                  [attr.aria-pressed]="trenPeriode() === 'bulanan'"
+                  [class]="trenPeriode() === 'bulanan'
+                    ? 'border-2 border-black rounded-lg bg-[#BAE6FD] shadow-[2px_2px_0px_0px_#000] px-2.5 py-1 text-xs font-black cursor-pointer'
+                    : 'border-2 border-black rounded-lg bg-white px-2.5 py-1 text-xs font-bold cursor-pointer hover:bg-[#F0F9FF]'"
+                >
+                  Bulanan
+                </button>
+              </div>
+
+              <!-- Toggle Bar vs Line -->
+              <div class="flex gap-1" role="group" aria-label="Pilih jenis grafik tren">
+                <button
+                  type="button"
+                  (click)="trenTipe.set('bar')"
+                  [attr.aria-pressed]="trenTipe() === 'bar'"
+                  [class]="trenTipe() === 'bar'
+                    ? 'border-2 border-black rounded-lg bg-[#FEF08A] shadow-[2px_2px_0px_0px_#000] px-2.5 py-1 text-xs font-black cursor-pointer'
+                    : 'border-2 border-black rounded-lg bg-white px-2.5 py-1 text-xs font-bold cursor-pointer hover:bg-[#FEF9C3]'"
+                >
+                  Bar
+                </button>
+                <button
+                  type="button"
+                  (click)="trenTipe.set('line')"
+                  [attr.aria-pressed]="trenTipe() === 'line'"
+                  [class]="trenTipe() === 'line'
+                    ? 'border-2 border-black rounded-lg bg-[#FEF08A] shadow-[2px_2px_0px_0px_#000] px-2.5 py-1 text-xs font-black cursor-pointer'
+                    : 'border-2 border-black rounded-lg bg-white px-2.5 py-1 text-xs font-bold cursor-pointer hover:bg-[#FEF9C3]'"
+                >
+                  Line
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ringkasan cepat tren -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4">
+            <div class="border-2 border-black rounded-xl bg-[#F0FDF4] px-3 py-2">
+              <p class="text-[10px] font-black uppercase text-neutral-700">Rata-rata Masuk</p>
+              <p class="text-sm font-black text-green-700">+ {{ formatRupiah(trenData().rataMasuk) }}</p>
+            </div>
+            <div class="border-2 border-black rounded-xl bg-[#FEF2F2] px-3 py-2">
+              <p class="text-[10px] font-black uppercase text-neutral-700">Rata-rata Keluar</p>
+              <p class="text-sm font-black text-red-600">- {{ formatRupiah(trenData().rataKeluar) }}</p>
+            </div>
+            <div class="border-2 border-black rounded-xl bg-[#FEF9C3] px-3 py-2">
+              <p class="text-[10px] font-black uppercase text-neutral-700">Periode Paling Hemat</p>
+              <p class="text-sm font-black text-black truncate">
+                @if (trenData().selisihTerbaik; as best) {
+                  {{ best.label }} ({{ best.selisih >= 0 ? '+' : '-' }}{{ formatSingkat(abs(best.selisih)) }})
+                } @else {
+                  -
+                }
+              </p>
+            </div>
+          </div>
+
+          @if (!trenAdaData()) {
+            <div class="border-2 border-dashed border-black rounded-xl p-6 text-center bg-[#FFFDF5]">
+              <p class="text-sm font-black">Belum ada data transaksi pada periode ini.</p>
+            </div>
+          } @else {
+            <!-- Legenda warna -->
+            <div class="flex items-center justify-between flex-wrap gap-2 mb-2 text-xs font-black">
+              <div class="flex items-center gap-4">
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-3 h-3 rounded-sm border-2 border-black bg-[#4ADE80]"></span>
+                  Pemasukan
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-3 h-3 rounded-sm border-2 border-black bg-[#F87171]"></span>
+                  Pengeluaran
+                </span>
+              </div>
+              <span class="text-[11px] font-bold text-neutral-600">Tap grafik untuk detail</span>
+            </div>
+
+            <!-- SVG Bar / Line Chart -->
+            <div class="border-2 border-black rounded-xl bg-[#FFFDF5] p-2 sm:p-3">
+              <svg viewBox="0 0 364 185" class="w-full h-auto overflow-visible" role="img" aria-label="Grafik tren pemasukan dan pengeluaran">
+                <!-- Garis bantu horizontal & label nominal -->
+                @for (tk of trenData().ticks; track tk.y) {
+                  <line
+                    x1="46"
+                    [attr.y1]="tk.y"
+                    x2="352"
+                    [attr.y2]="tk.y"
+                    stroke="#000"
+                    stroke-opacity="0.15"
+                    stroke-dasharray="4 3"
+                  />
+                  <text x="40" [attr.y]="tk.y + 3" text-anchor="end" font-size="9" font-weight="800" fill="#525252">
+                    {{ tk.label }}
+                  </text>
+                }
+
+                <!-- Sumbu bawah -->
+                <line x1="46" y1="152" x2="352" y2="152" stroke="#000" stroke-width="2" />
+
+                @if (trenTipe() === 'bar') {
+                  @for (item of trenData().items; track item.label; let i = $index) {
+                    @let step = 306 / trenData().items.length;
+                    @let center = 46 + i * step + step / 2;
+                    @let barW = trenData().items.length <= 4 ? 22 : 15;
+                    @let hMasuk = (item.pemasukan / trenData().maxVal) * 136;
+                    @let hKeluar = (item.pengeluaran / trenData().maxVal) * 136;
+
+                    <!-- Area klik & highlight -->
+                    <rect
+                      [attr.x]="46 + i * step + 2"
+                      y="10"
+                      [attr.width]="step - 4"
+                      height="168"
+                      rx="6"
+                      [attr.fill]="selectedTrenIdx() === i ? '#FEF08A' : 'transparent'"
+                      [attr.opacity]="selectedTrenIdx() === i ? 0.55 : 1"
+                      class="cursor-pointer"
+                      (click)="pilihTren(i)"
+                    />
+
+                    <!-- Bar Pemasukan -->
+                    <rect
+                      [attr.x]="center - barW - 2"
+                      [attr.y]="152 - hMasuk"
+                      [attr.width]="barW"
+                      [attr.height]="hMasuk"
+                      rx="3"
+                      fill="#4ADE80"
+                      stroke="#000"
+                      stroke-width="2"
+                      class="cursor-pointer"
+                      (click)="pilihTren(i)"
+                    />
+
+                    <!-- Bar Pengeluaran -->
+                    <rect
+                      [attr.x]="center + 2"
+                      [attr.y]="152 - hKeluar"
+                      [attr.width]="barW"
+                      [attr.height]="hKeluar"
+                      rx="3"
+                      fill="#F87171"
+                      stroke="#000"
+                      stroke-width="2"
+                      class="cursor-pointer"
+                      (click)="pilihTren(i)"
+                    />
+
+                    <text
+                      [attr.x]="center"
+                      y="170"
+                      text-anchor="middle"
+                      font-size="10"
+                      font-weight="900"
+                      fill="#000"
+                      class="cursor-pointer"
+                      (click)="pilihTren(i)"
+                    >
+                      {{ item.label }}
+                    </text>
+                  }
+                } @else {
+                  <!-- Area & Garis Pemasukan -->
+                  <polygon [attr.points]="trenData().areaMasuk" fill="#4ADE80" fill-opacity="0.18" />
+                  <polyline
+                    [attr.points]="trenData().lineMasuk"
+                    fill="none"
+                    stroke="#16A34A"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+
+                  <!-- Area & Garis Pengeluaran -->
+                  <polygon [attr.points]="trenData().areaKeluar" fill="#F87171" fill-opacity="0.18" />
+                  <polyline
+                    [attr.points]="trenData().lineKeluar"
+                    fill="none"
+                    stroke="#DC2626"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+
+                  @for (item of trenData().items; track item.label; let i = $index) {
+                    @let pm = trenData().pointsMasuk[i];
+                    @let pk = trenData().pointsKeluar[i];
+
+                    @if (selectedTrenIdx() === i) {
+                      <line [attr.x1]="pm.x" y1="16" [attr.x2]="pm.x" y2="152" stroke="#000" stroke-width="1.5" stroke-dasharray="3 3" />
+                    }
+
+                    <circle
+                      [attr.cx]="pm.x"
+                      [attr.cy]="pm.y"
+                      [attr.r]="selectedTrenIdx() === i ? 6 : 4.5"
+                      fill="#4ADE80"
+                      stroke="#000"
+                      stroke-width="2"
+                      class="cursor-pointer"
+                      (click)="pilihTren(i)"
+                    />
+                    <circle
+                      [attr.cx]="pk.x"
+                      [attr.cy]="pk.y"
+                      [attr.r]="selectedTrenIdx() === i ? 6 : 4.5"
+                      fill="#F87171"
+                      stroke="#000"
+                      stroke-width="2"
+                      class="cursor-pointer"
+                      (click)="pilihTren(i)"
+                    />
+
+                    <text
+                      [attr.x]="pm.x"
+                      y="170"
+                      text-anchor="middle"
+                      font-size="10"
+                      font-weight="900"
+                      fill="#000"
+                      class="cursor-pointer"
+                      (click)="pilihTren(i)"
+                    >
+                      {{ item.label }}
+                    </text>
+                  }
+                }
+              </svg>
+            </div>
+
+            <!-- Kartu detail saat salah satu minggu/bulan diklik -->
+            @if (selectedTren(); as st) {
+              <div class="mt-3 border-2 border-black rounded-xl bg-[#FEF08A] p-3 flex flex-wrap items-center justify-between gap-2 text-xs font-black slide-in">
+                <span>{{ st.sublabel }}</span>
+                <div class="flex flex-wrap items-center gap-3">
+                  <span class="text-green-800">+ {{ formatRupiah(st.pemasukan) }}</span>
+                  <span class="text-red-700">- {{ formatRupiah(st.pengeluaran) }}</span>
+                  <span
+                    class="px-2 py-0.5 rounded border border-black"
+                    [class]="st.selisih >= 0 ? 'bg-[#BBF7D0]' : 'bg-[#FECACA]'"
+                  >
+                    Selisih: {{ st.selisih >= 0 ? '+' : '-' }} {{ formatRupiah(abs(st.selisih)) }}
+                  </span>
+                </div>
+              </div>
+            }
           }
         </section>
       }

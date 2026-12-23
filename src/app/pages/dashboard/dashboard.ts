@@ -37,8 +37,34 @@ interface GrupHari {
 interface BarKategori {
   nama: string;
   total: number;
+  jumlahTx: number;
   persen: number;
   warna: string;
+  path: string;
+  isFullCircle: boolean;
+}
+
+interface TitikTren {
+  label: string;
+  sublabel: string;
+  pemasukan: number;
+  pengeluaran: number;
+  selisih: number;
+}
+
+interface TrenChartData {
+  items: TitikTren[];
+  maxVal: number;
+  ticks: { y: number; label: string }[];
+  lineMasuk: string;
+  lineKeluar: string;
+  areaMasuk: string;
+  areaKeluar: string;
+  pointsMasuk: { x: number; y: number }[];
+  pointsKeluar: { x: number; y: number }[];
+  rataMasuk: number;
+  rataKeluar: number;
+  selisihTerbaik: TitikTren | null;
 }
 
 interface Toast {
@@ -53,7 +79,7 @@ interface KonfirmasiHapus {
   detail: string;
 }
 
-const WARNA_BAR = ['#FCA5A5', '#BAE6FD', '#FDE047', '#C4B5FD', '#86EFAC'];
+const WARNA_BAR = ['#FCA5A5', '#BAE6FD', '#FDE047', '#C4B5FD', '#86EFAC', '#FDBA74'];
 
 const KATEGORI_DEFAULT: { nama: string; jenis: Jenis }[] = [
   { nama: 'Makan & Minum', jenis: 'pengeluaran' },
@@ -120,6 +146,13 @@ export class Dashboard implements OnInit, OnDestroy {
   toast = signal<Toast | null>(null);
   cheer = signal(false);
 
+  // State grafik interaktif
+  donutTipe = signal<'donut' | 'pie'>('donut');
+  selectedKatIdx = signal<number | null>(null);
+  trenPeriode = signal<'mingguan' | 'bulanan'>('mingguan');
+  trenTipe = signal<'bar' | 'line'>('bar');
+  selectedTrenIdx = signal<number | null>(null);
+
   // State form transaksi
   jenis = signal<Jenis>('pengeluaran');
   nominal: number | null = null;
@@ -159,6 +192,14 @@ export class Dashboard implements OnInit, OnDestroy {
     return Math.min(100, Math.round((keluar / masuk) * 100));
   });
 
+  namaPengguna = computed(() => {
+    const u = this.user();
+    if (!u) return 'Teman';
+    const meta = u.user_metadata?.['full_name'] || u.user_metadata?.['name'];
+    if (typeof meta === 'string' && meta.trim()) return meta.trim();
+    return u.email?.split('@')[0] || 'Teman';
+  });
+
   mood = computed<SquirrelMood>(() => {
     if (this.cheer()) return 'cheer';
     if (this.loading() || this.transaksiList().length === 0) return 'sleep';
@@ -169,17 +210,18 @@ export class Dashboard implements OnInit, OnDestroy {
 
   pesanTupai = computed(() => {
     const p = this.persenTerpakai();
+    const nama = this.namaPengguna().split(' ')[0];
     switch (this.mood()) {
       case 'cheer':
-        return 'Kres kres! Tercatat. Kacangmu aman di lumbung.';
+        return `Kres kres, ${nama}! Tercatat. Kacangmu aman di lumbung.`;
       case 'sleep':
-        return 'Zzz... belum ada yang dicatat. Bangunin aku dengan transaksi pertamamu!';
+        return `Zzz... hai ${nama}, belum ada yang dicatat. Bangunin aku dengan transaksi pertamamu!`;
       case 'sad':
-        return 'Duh, kantong bolong. Pengeluaran sudah melebihi pemasukan.';
+        return `Duh ${nama}, kantong bolong. Pengeluaran sudah melebihi pemasukan.`;
       case 'worry':
-        return `Hati-hati, ${p}% pemasukan bulan ini sudah kepakai.`;
+        return `Hati-hati ${nama}, ${p}% pemasukan bulan ini sudah kepakai.`;
       default:
-        return `Mantap! Baru kepakai ${p}%. Lanjut kumpulin kacang ya.`;
+        return `Mantap ${nama}! Baru kepakai ${p}%. Lanjut kumpulin kacang ya.`;
     }
   });
 
@@ -198,23 +240,199 @@ export class Dashboard implements OnInit, OnDestroy {
   kategoriForm = computed(() => this.kategoriList().filter((k) => k.jenis === this.jenis()));
 
   breakdown = computed<BarKategori[]>(() => {
-    const peta = new Map<string, number>();
+    const peta = new Map<string, { total: number; count: number }>();
     for (const t of this.bulanList()) {
       if (t.jenis !== 'pengeluaran') continue;
       const nama = t.uang_kategori?.nama ?? 'Tanpa kategori';
-      peta.set(nama, (peta.get(nama) ?? 0) + Number(t.nominal));
+      const cur = peta.get(nama) ?? { total: 0, count: 0 };
+      cur.total += Number(t.nominal);
+      cur.count += 1;
+      peta.set(nama, cur);
     }
+
+    const sorted = [...peta.entries()].sort((a, b) => b[1].total - a[1].total);
+    const top = sorted.slice(0, 5);
+    const sisa = sorted.slice(5);
+    if (sisa.length > 0) {
+      top.push([
+        'Lainnya',
+        {
+          total: sisa.reduce((s, [, v]) => s + v.total, 0),
+          count: sisa.reduce((s, [, v]) => s + v.count, 0),
+        },
+      ]);
+    }
+
     const total = this.totalPengeluaran();
-    return [...peta.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5)
-      .map(([nama, jml], i) => ({
+    if (total <= 0) return [];
+
+    let angle = -Math.PI / 2;
+    const cx = 100;
+    const cy = 100;
+    const r = 82;
+
+    return top.map(([nama, val], i) => {
+      const frac = val.total / total;
+      const sweep = frac * Math.PI * 2;
+      const isFullCircle = top.length === 1 || frac >= 0.9999;
+
+      let path = '';
+      if (!isFullCircle) {
+        const x1 = cx + r * Math.cos(angle);
+        const y1 = cy + r * Math.sin(angle);
+        const end = angle + sweep;
+        const x2 = cx + r * Math.cos(end);
+        const y2 = cy + r * Math.sin(end);
+        const largeArc = sweep > Math.PI ? 1 : 0;
+        path = `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+      }
+      angle += sweep;
+
+      return {
         nama,
-        total: jml,
-        persen: total ? Math.round((jml / total) * 100) : 0,
+        total: val.total,
+        jumlahTx: val.count,
+        persen: Math.round(frac * 100),
         warna: WARNA_BAR[i % WARNA_BAR.length],
-      }));
+        path,
+        isFullCircle,
+      };
+    });
   });
+
+  selectedKategori = computed<BarKategori | null>(() => {
+    const idx = this.selectedKatIdx();
+    const list = this.breakdown();
+    if (idx === null || idx < 0 || idx >= list.length) return null;
+    return list[idx];
+  });
+
+  trenData = computed<TrenChartData>(() => {
+    const mode = this.trenPeriode();
+    const [y, m] = this.bulan().split('-').map(Number);
+    const items: TitikTren[] = [];
+
+    if (mode === 'mingguan') {
+      const hariTerakhir = new Date(y, m, 0).getDate();
+      const rentang = [
+        [1, 7],
+        [8, 14],
+        [15, 21],
+        [22, hariTerakhir],
+      ];
+      const namaBlnSingkat = new Date(y, m - 1, 1).toLocaleDateString('id-ID', { month: 'short' });
+
+      rentang.forEach(([awal, akhir], idx) => {
+        let masuk = 0;
+        let keluar = 0;
+        for (const t of this.bulanList()) {
+          const tgl = Number(t.tanggal_transaksi.slice(8, 10));
+          if (tgl >= awal && tgl <= akhir) {
+            if (t.jenis === 'pemasukan') masuk += Number(t.nominal);
+            else keluar += Number(t.nominal);
+          }
+        }
+        items.push({
+          label: `M${idx + 1}`,
+          sublabel: `Minggu ${idx + 1} (${awal}-${akhir} ${namaBlnSingkat})`,
+          pemasukan: masuk,
+          pengeluaran: keluar,
+          selisih: masuk - keluar,
+        });
+      });
+    } else {
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(y, m - 1 - i, 1);
+        const key = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+        let masuk = 0;
+        let keluar = 0;
+        for (const t of this.transaksiList()) {
+          if (t.tanggal_transaksi.startsWith(key)) {
+            if (t.jenis === 'pemasukan') masuk += Number(t.nominal);
+            else keluar += Number(t.nominal);
+          }
+        }
+        items.push({
+          label: d.toLocaleDateString('id-ID', { month: 'short' }),
+          sublabel: d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }),
+          pemasukan: masuk,
+          pengeluaran: keluar,
+          selisih: masuk - keluar,
+        });
+      }
+    }
+
+    const rawMax = Math.max(1, ...items.map((x) => Math.max(x.pemasukan, x.pengeluaran)));
+    const maxVal = rawMax <= 1 ? 100000 : rawMax * 1.15;
+
+    const chartLeft = 46;
+    const chartRight = 352;
+    const chartTop = 16;
+    const chartBottom = 152;
+    const chartW = chartRight - chartLeft;
+    const chartH = chartBottom - chartTop;
+
+    const toY = (v: number) => chartBottom - (v / maxVal) * chartH;
+    const step = items.length > 1 ? chartW / items.length : chartW;
+
+    const pointsMasuk = items.map((item, idx) => ({
+      x: chartLeft + idx * step + step / 2,
+      y: toY(item.pemasukan),
+    }));
+    const pointsKeluar = items.map((item, idx) => ({
+      x: chartLeft + idx * step + step / 2,
+      y: toY(item.pengeluaran),
+    }));
+
+    const toPts = (pts: { x: number; y: number }[]) =>
+      pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+
+    const toArea = (pts: { x: number; y: number }[]) => {
+      if (pts.length === 0) return '';
+      const firstX = pts[0].x.toFixed(1);
+      const lastX = pts[pts.length - 1].x.toFixed(1);
+      return `${firstX},${chartBottom} ${toPts(pts)} ${lastX},${chartBottom}`;
+    };
+
+    const ticks = [0, 0.5, 1].map((f) => ({
+      y: toY(maxVal * f),
+      label: this.formatSingkat(maxVal * f),
+    }));
+
+    const totalM = items.reduce((s, x) => s + x.pemasukan, 0);
+    const totalK = items.reduce((s, x) => s + x.pengeluaran, 0);
+    const adaData = items.filter((x) => x.pemasukan > 0 || x.pengeluaran > 0);
+    const selisihTerbaik =
+      adaData.length > 0
+        ? adaData.reduce((best, cur) => (cur.selisih > best.selisih ? cur : best), adaData[0])
+        : null;
+
+    return {
+      items,
+      maxVal,
+      ticks,
+      lineMasuk: toPts(pointsMasuk),
+      lineKeluar: toPts(pointsKeluar),
+      areaMasuk: toArea(pointsMasuk),
+      areaKeluar: toArea(pointsKeluar),
+      pointsMasuk,
+      pointsKeluar,
+      rataMasuk: items.length ? Math.round(totalM / items.length) : 0,
+      rataKeluar: items.length ? Math.round(totalK / items.length) : 0,
+      selisihTerbaik,
+    };
+  });
+
+  selectedTren = computed<TitikTren | null>(() => {
+    const idx = this.selectedTrenIdx();
+    const items = this.trenData().items;
+    if (idx === null || idx < 0 || idx >= items.length) return null;
+    return items[idx];
+  });
+
+  trenAdaData = computed(() =>
+    this.trenData().items.some((x) => x.pemasukan > 0 || x.pengeluaran > 0)
+  );
 
   /** Semua transaksi bulan terpilih yang lolos filter jenis & kata kunci */
   riwayatFiltered = computed<Transaksi[]>(() => {
@@ -553,13 +771,15 @@ export class Dashboard implements OnInit, OnDestroy {
     this.tampilToast('Kategori dihapus.', 'ok');
   }
 
-  // ---------- Navigasi bulan & halaman ----------
+  // ---------- Navigasi bulan, halaman & grafik ----------
   geserBulan(delta: number) {
     if (delta > 0 && !this.bisaMaju()) return;
     const [y, m] = this.bulan().split('-').map(Number);
     const d = new Date(y, m - 1 + delta, 1);
     this.bulan.set(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
     this.halaman.set(1);
+    this.selectedKatIdx.set(null);
+    this.selectedTrenIdx.set(null);
     this.konfirmasiHapus.set(null);
   }
 
@@ -568,7 +788,22 @@ export class Dashboard implements OnInit, OnDestroy {
     const target = nilai > this.bulanSekarang ? this.bulanSekarang : nilai;
     this.bulan.set(target);
     this.halaman.set(1);
+    this.selectedKatIdx.set(null);
+    this.selectedTrenIdx.set(null);
     this.konfirmasiHapus.set(null);
+  }
+
+  pilihKategoriGrafik(idx: number) {
+    this.selectedKatIdx.set(this.selectedKatIdx() === idx ? null : idx);
+  }
+
+  setTrenPeriode(p: 'mingguan' | 'bulanan') {
+    this.trenPeriode.set(p);
+    this.selectedTrenIdx.set(null);
+  }
+
+  pilihTren(idx: number) {
+    this.selectedTrenIdx.set(this.selectedTrenIdx() === idx ? null : idx);
   }
 
   setFilterJenis(nilai: FilterJenis) {
@@ -641,6 +876,15 @@ export class Dashboard implements OnInit, OnDestroy {
       currency: 'IDR',
       minimumFractionDigits: 0,
     }).format(angka);
+  }
+
+  formatSingkat(angka: number): string {
+    if (angka >= 1_000_000) {
+      const jt = angka / 1_000_000;
+      return `${Number.isInteger(jt) ? jt : jt.toFixed(1)}jt`;
+    }
+    if (angka >= 1_000) return `${Math.round(angka / 1_000)}rb`;
+    return String(Math.round(angka));
   }
 
   abs(n: number): number {
