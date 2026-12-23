@@ -67,6 +67,13 @@ interface TrenChartData {
   selisihTerbaik: TitikTren | null;
 }
 
+interface SaldoDompet {
+  nama: string;
+  ikon: string;
+  saldo: number;
+  jumlahTx: number;
+}
+
 interface Toast {
   pesan: string;
   jenis: 'ok' | 'error';
@@ -148,6 +155,9 @@ export class Dashboard implements OnInit, OnDestroy {
   editId = signal<string | null>(null);
   toast = signal<Toast | null>(null);
   cheer = signal(false);
+  privasiSaldo = signal(
+    typeof localStorage !== 'undefined' && localStorage.getItem('dompetku_privasi') === '1'
+  );
 
   // State grafik interaktif
   donutTipe = signal<'donut' | 'pie'>('donut');
@@ -183,6 +193,26 @@ export class Dashboard implements OnInit, OnDestroy {
   saldo = computed(
     () => this.jumlah(this.transaksiList(), 'pemasukan') - this.jumlah(this.transaksiList(), 'pengeluaran')
   );
+
+  /** Saldo per dompet (seluruh waktu) */
+  saldoDompet = computed<SaldoDompet[]>(() => {
+    const peta = new Map<string, { saldo: number; count: number }>();
+    for (const t of this.transaksiList()) {
+      const nama = (t.dompet || 'Tunai').trim();
+      const cur = peta.get(nama) ?? { saldo: 0, count: 0 };
+      cur.saldo += (t.jenis === 'pemasukan' ? 1 : -1) * Number(t.nominal);
+      cur.count += 1;
+      peta.set(nama, cur);
+    }
+    return [...peta.entries()]
+      .sort((a, b) => b[1].saldo - a[1].saldo)
+      .map(([nama, v]) => ({
+        nama,
+        ikon: this.ikonDompet(nama),
+        saldo: v.saldo,
+        jumlahTx: v.count,
+      }));
+  });
   /** Ringkasan bulan yang dipilih */
   jumlahBulanIni = computed(() => this.bulanList().length);
   totalPemasukan = computed(() => this.jumlah(this.bulanList(), 'pemasukan'));
@@ -618,8 +648,8 @@ export class Dashboard implements OnInit, OnDestroy {
     const { error } = idEdit
       ? await this.supabaseService.supabase.from('uang_transaksi').update(payload).eq('id', idEdit)
       : await this.supabaseService.supabase
-          .from('uang_transaksi')
-          .insert({ ...payload, id_pengguna: currentUser.id });
+        .from('uang_transaksi')
+        .insert({ ...payload, id_pengguna: currentUser.id });
 
     this.submitting.set(false);
 
@@ -926,6 +956,31 @@ export class Dashboard implements OnInit, OnDestroy {
 
   async logout() {
     await this.supabaseService.supabase.auth.signOut();
+  }
+
+  togglePrivasi() {
+    const next = !this.privasiSaldo();
+    this.privasiSaldo.set(next);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('dompetku_privasi', next ? '1' : '0');
+    }
+  }
+
+  tampilUang(angka: number): string {
+    return this.privasiSaldo() ? 'Rp ••••••' : this.formatRupiah(angka);
+  }
+
+  lihatDompet(nama: string) {
+    this.setCari(nama);
+    this.pilihMenu('riwayat');
+  }
+
+  private ikonDompet(nama: string): string {
+    const n = nama.toLowerCase();
+    if (n.includes('tunai') || n.includes('cash')) return '💵';
+    if (n.includes('bca') || n.includes('bri') || n.includes('mandiri') || n.includes('bni')) return '🏦';
+    if (n.includes('dana') || n.includes('gopay') || n.includes('ovo') || n.includes('shopee')) return '📱';
+    return '👛';
   }
 
   // ---------- Helper ----------
