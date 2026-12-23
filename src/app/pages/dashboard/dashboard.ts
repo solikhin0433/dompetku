@@ -142,6 +142,9 @@ export class Dashboard implements OnInit, OnDestroy {
   halaman = signal(1);
   konfirmasiHapus = signal<KonfirmasiHapus | null>(null);
   deleting = signal(false);
+  resetMode = signal<'bulan' | 'semua' | null>(null);
+  resetTeks = signal('');
+  resetting = signal(false);
   editId = signal<string | null>(null);
   toast = signal<Toast | null>(null);
   cheer = signal(false);
@@ -181,6 +184,7 @@ export class Dashboard implements OnInit, OnDestroy {
     () => this.jumlah(this.transaksiList(), 'pemasukan') - this.jumlah(this.transaksiList(), 'pengeluaran')
   );
   /** Ringkasan bulan yang dipilih */
+  jumlahBulanIni = computed(() => this.bulanList().length);
   totalPemasukan = computed(() => this.jumlah(this.bulanList(), 'pemasukan'));
   totalPengeluaran = computed(() => this.jumlah(this.bulanList(), 'pengeluaran'));
 
@@ -694,6 +698,61 @@ export class Dashboard implements OnInit, OnDestroy {
     if (this.editId() === id) this.batalEdit();
     this.tampilToast('Transaksi dihapus.', 'ok');
     await this.loadTransaksi();
+  }
+
+  // ---------- Reset Riwayat (Bulan Ini / Semua Data) ----------
+  bukaReset(mode: 'bulan' | 'semua') {
+    this.resetTeks.set('');
+    this.resetMode.set(mode);
+  }
+
+  batalReset() {
+    if (this.resetting()) return;
+    this.resetMode.set(null);
+    this.resetTeks.set('');
+  }
+
+  async eksekusiReset() {
+    const mode = this.resetMode();
+    const currentUser = this.user();
+    if (!mode || !currentUser || this.resetting()) return;
+    if (this.resetTeks().trim().toUpperCase() !== 'RESET') return;
+
+    this.resetting.set(true);
+    let query = this.supabaseService.supabase
+      .from('uang_transaksi')
+      .delete()
+      .eq('id_pengguna', currentUser.id);
+
+    if (mode === 'bulan') {
+      const [y, m] = this.bulan().split('-').map(Number);
+      const awal = `${this.bulan()}-01`;
+      const akhir = `${this.bulan()}-${pad(new Date(y, m, 0).getDate())}`;
+      query = query.gte('tanggal_transaksi', awal).lte('tanggal_transaksi', akhir);
+    }
+
+    const { error } = await query;
+    this.resetting.set(false);
+
+    if (error) {
+      this.tampilToast('Gagal mereset riwayat: ' + error.message, 'error');
+      return;
+    }
+
+    this.resetMode.set(null);
+    this.resetTeks.set('');
+    this.editId.set(null);
+    this.halaman.set(1);
+    this.selectedKatIdx.set(null);
+    this.selectedTrenIdx.set(null);
+    await this.loadTransaksi();
+
+    this.tampilToast(
+      mode === 'bulan'
+        ? `Riwayat ${this.namaBulan()} berhasil dihapus.`
+        : 'Semua riwayat dihapus. Saldo kembali ke Rp 0.',
+      'ok'
+    );
   }
 
   // ---------- Kelola Kategori (Create, Update, Delete) ----------

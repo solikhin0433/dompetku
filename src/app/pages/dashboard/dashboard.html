@@ -1001,6 +1001,38 @@
             </div>
           }
         </section>
+
+        <!-- Bersihkan / Reset Riwayat -->
+        @if (transaksiList().length > 0) {
+          <section class="neo-card bg-[#FEF2F2] p-4 sm:p-5 pop-in">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-black text-black">Bersihkan Riwayat</h3>
+                <p class="text-xs font-bold text-neutral-700">
+                  Menghapus riwayat juga akan mengembalikan saldo &amp; grafik sesuai data yang tersisa.
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-2 shrink-0">
+                @if (jumlahBulanIni() > 0) {
+                  <button
+                    type="button"
+                    (click)="bukaReset('bulan')"
+                    class="neo-btn bg-white hover:bg-[#FECACA] text-black text-xs font-black px-3 py-2 cursor-pointer"
+                  >
+                    Hapus Bulan Ini ({{ jumlahBulanIni() }})
+                  </button>
+                }
+                <button
+                  type="button"
+                  (click)="bukaReset('semua')"
+                  class="neo-btn bg-[#FCA5A5] hover:bg-[#F87171] text-black text-xs font-black px-3 py-2 cursor-pointer"
+                >
+                  Reset Semua Data
+                </button>
+              </div>
+            </div>
+          </section>
+        }
       }
 
       <!-- ==================== MENU 4: KATEGORI ==================== -->
@@ -1166,6 +1198,82 @@
             class="neo-btn bg-[#F87171] hover:bg-[#EF4444] text-black text-sm font-black py-2.5 cursor-pointer disabled:opacity-50"
           >
             {{ deleting() ? 'Menghapus...' : 'Ya, Hapus' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Modal Konfirmasi Reset Riwayat -->
+  @if (resetMode(); as mode) {
+    <div
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+      (click)="batalReset()"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-reset-judul"
+    >
+      <div
+        class="neo-card bg-white p-5 w-full max-w-md space-y-4 pop-in"
+        (click)="$event.stopPropagation()"
+      >
+        <div class="flex items-start gap-3">
+          <span class="text-2xl leading-none" aria-hidden="true">⚠️</span>
+          <div class="min-w-0">
+            <h3 id="modal-reset-judul" class="text-base font-black text-black">
+              {{ mode === 'bulan' ? 'Hapus riwayat ' + namaBulan() + '?' : 'Reset semua data transaksi?' }}
+            </h3>
+            <p class="text-xs sm:text-sm font-bold text-neutral-700 mt-1">
+              @if (mode === 'bulan') {
+                Sebanyak <strong>{{ jumlahBulanIni() }} transaksi</strong> di bulan ini akan dihapus permanen dan tidak bisa dikembalikan.
+              } @else {
+                Seluruh <strong>{{ transaksiList().length }} transaksi</strong> akan dihapus permanen dan Total Saldo kembali ke <strong>Rp 0</strong>.
+              }
+            </p>
+          </div>
+        </div>
+
+        @if (jumlahBulanIni() > 0) {
+          <button
+            type="button"
+            (click)="exportPdf()"
+            class="w-full border-2 border-black rounded-xl bg-[#BAE6FD] hover:bg-[#7DD3FC] px-3 py-2 text-xs font-black cursor-pointer"
+          >
+            📄 Unduh Laporan PDF ({{ namaBulan() }}) Dulu
+          </button>
+        }
+
+        <div>
+          <label for="konfirmasi-reset" class="block text-xs font-black mb-1">
+            Ketik <span class="bg-[#FEF08A] px-1.5 py-0.5 rounded border border-black">RESET</span> untuk melanjutkan:
+          </label>
+          <input
+            id="konfirmasi-reset"
+            type="text"
+            [ngModel]="resetTeks()"
+            (ngModelChange)="resetTeks.set($event)"
+            placeholder="RESET"
+            autocomplete="off"
+            class="w-full border-2 border-black rounded-lg px-3 py-2 text-base sm:text-sm font-black uppercase focus:outline-none focus:bg-[#FEF9C3]"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button
+            type="button"
+            (click)="batalReset()"
+            [disabled]="resetting()"
+            class="neo-btn bg-white hover:bg-[#F3F4F6] text-black text-sm font-black py-2.5 cursor-pointer disabled:opacity-50"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            (click)="eksekusiReset()"
+            [disabled]="resetting() || resetTeks().trim().toUpperCase() !== 'RESET'"
+            class="neo-btn bg-[#F87171] hover:bg-[#EF4444] text-black text-sm font-black py-2.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {{ resetting() ? 'Menghapus...' : 'Ya, Hapus Permanen' }}
           </button>
         </div>
       </div>
